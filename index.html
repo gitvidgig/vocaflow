@@ -1,0 +1,2711 @@
+<!DOCTYPE html>
+<html lang="de" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="VocaFlow" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>VocaFlow Cloud – Hocheffizientes Vokabellernen</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 4px 24px -4px rgba(15, 23, 42, 0.06)',
+            'glow': '0 6px 24px -4px rgba(99, 102, 241, 0.38)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons & QRCode.js -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+
+    /* 3D Flashcard Flip */
+    .perspective-1000 { perspective: 1200px; }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    /* Glassmorphism */
+    .glass {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .dark .glass {
+      background: rgba(15, 23, 42, 0.82);
+    }
+
+    /* Animations */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.96) translateY(6px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop { animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake { animation: shake 0.32s ease-in-out; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Auth / Onboarding Screen (shown if not logged in & not guest) -->
+  <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-white to-violet-50 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/40">
+    <!-- Rendered dynamically -->
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="hidden min-h-screen flex-col md:flex-row w-full">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:flex-col w-64 lg:w-72 border-r border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl fixed inset-y-0 left-0 z-30">
+      <div class="px-6 py-5 flex items-center gap-3 border-b border-slate-200/60 dark:border-slate-800/60">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-purple-600 flex items-center justify-center text-white shadow-glow">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-display font-extrabold text-xl tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">VocaFlow</h1>
+          <p class="text-[11px] font-medium text-slate-400 dark:text-slate-500">Cloud Vocab Engine</p>
+        </div>
+      </div>
+
+      <nav id="desktop-nav" class="flex-1 px-3 py-4 space-y-1 overflow-y-auto"></nav>
+
+      <!-- Bottom Sidebar Card: Streak & XP -->
+      <div class="p-4 border-t border-slate-200/60 dark:border-slate-800/60">
+        <div class="rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 dark:from-indigo-950/50 dark:to-violet-950/40 p-3.5 border border-indigo-100/80 dark:border-indigo-900/50">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+              <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+              <span id="sidebar-streak">0 Tage Streak</span>
+            </span>
+            <span id="sidebar-xp" class="text-xs font-bold text-violet-600 dark:text-violet-400">0 XP</span>
+          </div>
+          <div class="w-full h-1.5 bg-indigo-200/60 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="sidebar-goal-bar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <p id="sidebar-goal-text" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">0 / 20 heute gelernt</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Wrapper -->
+    <div class="flex-1 md:pl-64 lg:pl-72 flex flex-col min-h-screen pb-20 md:pb-0">
+      <!-- Top Header -->
+      <header class="sticky top-0 z-20 glass border-b border-slate-200/70 dark:border-slate-800/70 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="md:hidden w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shrink-0">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <h2 id="header-title" class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white truncate">Dashboard</h2>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Cloud / Account Status Badge -->
+          <button id="btn-cloud-modal" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold transition-all active:scale-95">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="sync-status-label" class="text-slate-700 dark:text-slate-200 max-w-[130px] truncate">Cloud aktiv</span>
+          </button>
+
+          <!-- Sound Toggle -->
+          <button id="btn-sound-toggle" title="Sound-Effekte umschalten" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all active:scale-95">
+            <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Dark Mode Toggle -->
+          <button id="btn-theme-toggle" title="Design umschalten" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all active:scale-95">
+            <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main View Content -->
+      <main id="main-view" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 glass border-t border-slate-200/80 dark:border-slate-800/80 px-2 py-1.5 flex items-center justify-around"></nav>
+  </div>
+
+  <!-- Modal Root -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"></div>
+
+  <!-- Toast Root -->
+  <div id="toast-root" class="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURATION & CONSTANTS
+    // =========================================================================
+    const DEFAULT_FIREBASE_URL = "https://vocaflow-cloud-default-rtdb.europe-west1.firebasedatabase.app";
+    const LS_KEYS = {
+      SESSION: 'vocaflow_cloud_session_v2',
+      DATA: 'vocaflow_cloud_data_v2',
+      DB_URL: 'vocaflow_cloud_dburl_v2'
+    };
+
+    const FIREBASE_RULES_JSON = `{
+  "rules": {
+    "usernames": {
+      "$u": { ".read": true, ".write": true }
+    },
+    "vaults": {
+      "$v": { ".read": true, ".write": true }
+    },
+    "shared": {
+      "$c": { ".read": true, ".write": true }
+    }
+  }
+}`;
+
+    const LANGUAGES = [
+      { code: 'en-US', name: 'Englisch (US)', short: 'Englisch' },
+      { code: 'en-GB', name: 'Englisch (UK)', short: 'Englisch' },
+      { code: 'de-DE', name: 'Deutsch', short: 'Deutsch' },
+      { code: 'es-ES', name: 'Spanisch', short: 'Spanisch' },
+      { code: 'fr-FR', name: 'Französisch', short: 'Französisch' },
+      { code: 'it-IT', name: 'Italienisch', short: 'Italienisch' },
+      { code: 'pt-PT', name: 'Portugiesisch', short: 'Portugiesisch' },
+      { code: 'nl-NL', name: 'Niederländisch', short: 'Niederländisch' },
+      { code: 'ja-JP', name: 'Japanisch', short: 'Japanisch' },
+      { code: 'la',    name: 'Latein', short: 'Latein' },
+      { code: 'ru-RU', name: 'Russisch', short: 'Russisch' },
+      { code: 'tr-TR', name: 'Türkisch', short: 'Türkisch' },
+    ];
+
+    const ACCENT_COLORS = [
+      { id: 'indigo',  bg: 'bg-indigo-500',  soft: 'bg-indigo-50 dark:bg-indigo-950/40',  text: 'text-indigo-600 dark:text-indigo-400' },
+      { id: 'violet',  bg: 'bg-violet-500',  soft: 'bg-violet-50 dark:bg-violet-950/40',  text: 'text-violet-600 dark:text-violet-400' },
+      { id: 'emerald', bg: 'bg-emerald-500', soft: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-600 dark:text-emerald-400' },
+      { id: 'amber',   bg: 'bg-amber-500',   soft: 'bg-amber-50 dark:bg-amber-950/40',    text: 'text-amber-600 dark:text-amber-400' },
+      { id: 'rose',    bg: 'bg-rose-500',    soft: 'bg-rose-50 dark:bg-rose-950/40',      text: 'text-rose-600 dark:text-rose-400' },
+      { id: 'sky',     bg: 'bg-sky-500',     soft: 'bg-sky-50 dark:bg-sky-950/40',        text: 'text-sky-600 dark:text-sky-400' },
+    ];
+
+    const BOX_CONFIG = {
+      1: { name: 'Box 1', label: 'Sofort',   days: 0,  color: 'bg-rose-500',    light: 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' },
+      2: { name: 'Box 2', label: '1 Tag',    days: 1,  color: 'bg-amber-500',   light: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' },
+      3: { name: 'Box 3', label: '3 Tage',   days: 3,  color: 'bg-sky-500',     light: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300' },
+      4: { name: 'Box 4', label: '7 Tage',   days: 7,  color: 'bg-indigo-500',  light: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' },
+      5: { name: 'Box 5', label: '21+ Tage', days: 21, color: 'bg-emerald-500', light: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' },
+    };
+
+    // =========================================================================
+    // 2. CRYPTO UTILITIES (Web Crypto SHA-256 + Pure JS Fallback)
+    // =========================================================================
+    function generateHexSalt(bytes = 16) {
+      const arr = new Uint8Array(bytes);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(arr);
+      } else {
+        for (let i = 0; i < bytes; i++) arr[i] = Math.floor(Math.random() * 256);
+      }
+      return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // Pure JS SHA-256 fallback for non-secure contexts (e.g. file://)
+    function sha256Fallback(ascii) {
+      function rightRotate(v, amount) { return (v >>> amount) | (v << (32 - amount)); }
+      const mathPow = Math.pow, maxWord = mathPow(2, 32);
+      let result = '', words = [], asciiBitLength = ascii.length * 8;
+      let hash = [], k = [], primeCounter = 0;
+      const isComposite = {};
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (mathPow(candidate, .5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      ascii += '\x80';
+      while (ascii.length % 64 - 56) ascii += '\x00';
+      for (let i = 0; i < ascii.length; i++) {
+        const j = ascii.charCodeAt(i);
+        words[i >> 2] |= j << ((3 - i) % 4) * 8;
+      }
+      words[words.length] = (asciiBitLength / maxWord) | 0;
+      words[words.length] = asciiBitLength;
+      for (let j = 0; j < words.length;) {
+        const w = words.slice(j, j += 16), oldHash = hash;
+        hash = hash.slice(0, 8);
+        for (let i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          const a = hash[0], e = hash[4];
+          const temp1 = hash[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
+          const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash = [(temp1 + temp2) | 0].concat(hash);
+          hash[4] = (hash[4] + temp1) | 0;
+        }
+        for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      for (let i = 0; i < 8; i++) {
+        for (let j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          result += ((b < 16) ? 0 : '') + b.toString(16);
+        }
+      }
+      return result;
+    }
+
+    async function sha256(message) {
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const msgUint8 = new TextEncoder().encode(message);
+          const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgUint8);
+          return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+      } catch (e) { /* fallback below */ }
+      return sha256Fallback(unescape(encodeURIComponent(message)));
+    }
+
+    function normalizeUsername(u) {
+      return String(u || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    }
+
+    // =========================================================================
+    // 3. SOUND, SPEECH & CONFETTI ENGINES
+    // =========================================================================
+    const Sound = {
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      play(type) {
+        if (!state.data?.settings?.sound) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          if (type === 'correct') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.12);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.start(now); osc.stop(now + 0.22);
+          } else if (type === 'wrong') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(230, now);
+            osc.frequency.exponentialRampToValueAtTime(150, now + 0.18);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.start(now); osc.stop(now + 0.22);
+          } else if (type === 'flip') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(360, now);
+            osc.frequency.exponentialRampToValueAtTime(460, now + 0.06);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now); osc.stop(now + 0.08);
+          } else if (type === 'levelup') {
+            [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+              const o = this.ctx.createOscillator();
+              const g = this.ctx.createGain();
+              o.connect(g); g.connect(this.ctx.destination);
+              o.type = 'sine';
+              o.frequency.setValueAtTime(freq, now + i * 0.08);
+              g.gain.setValueAtTime(0.09, now + i * 0.08);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.26);
+              o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.26);
+            });
+          }
+        } catch (e) {}
+      }
+    };
+
+    function speakText(text, langCode = 'en-US') {
+      if (!('speechSynthesis' in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = langCode;
+        utter.rate = 0.95;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function fireConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#6366f1', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#38bdf8'];
+      const pieces = Array.from({ length: 75 }, () => ({
+        x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+        y: canvas.height * 0.45,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -Math.random() * 13 - 4,
+        size: Math.random() * 7 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360,
+        vrot: (Math.random() - 0.5) * 12,
+        life: 1
+      }));
+      let frame = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.35;
+          p.rot += p.vrot;
+          p.life -= 0.013;
+          if (p.life > 0) {
+            alive = true;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          }
+        });
+        frame++;
+        if (alive && frame < 140) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(draw);
+    }
+
+    // =========================================================================
+    // 4. GENERAL UTILITIES
+    // =========================================================================
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+    function todayKey() { return new Date().toISOString().slice(0, 10); }
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+    function copyToClipboard(text, successMsg = 'In die Zwischenablage kopiert!') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(successMsg, 'success');
+      } catch (e) {
+        showToast('Kopieren fehlgeschlagen.', 'error');
+      }
+    }
+    function shuffle(arr) {
+      const c = [...arr];
+      for (let i = c.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [c[i], c[j]] = [c[j], c[i]];
+      }
+      return c;
+    }
+    function normalizeAnswer(str, strict = false) {
+      let s = String(str || '').trim();
+      if (!strict) {
+        s = s.toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[.,!?;:()"'„“]/g, '')
+          .replace(/\s+/g, ' ');
+      }
+      return s;
+    }
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+    function evaluateTyping(userInput, correctAnswer, strict = false) {
+      const u = normalizeAnswer(userInput, strict);
+      const candidates = correctAnswer.split(/[\/,]/).map(c => normalizeAnswer(c, strict)).filter(Boolean);
+      if (candidates.length === 0) candidates.push(normalizeAnswer(correctAnswer, strict));
+      for (const c of candidates) if (u === c) return { status: 'exact', expected: correctAnswer };
+      if (!strict) {
+        for (const c of candidates) {
+          const dist = levenshtein(u, c);
+          const maxTypo = c.length <= 4 ? 1 : (c.length <= 9 ? 2 : 3);
+          if (dist > 0 && dist <= maxTypo) return { status: 'typo', expected: correctAnswer };
+        }
+      }
+      return { status: 'wrong', expected: correctAnswer };
+    }
+    function calcGermanGrade(pct) {
+      if (pct >= 96) return '1,0';
+      if (pct >= 92) return '1,3';
+      if (pct >= 88) return '1,7';
+      if (pct >= 84) return '2,0';
+      if (pct >= 80) return '2,3';
+      if (pct >= 75) return '2,7';
+      if (pct >= 70) return '3,0';
+      if (pct >= 65) return '3,3';
+      if (pct >= 60) return '3,7';
+      if (pct >= 55) return '4,0';
+      if (pct >= 45) return '4,7';
+      if (pct >= 30) return '5,0';
+      return '6,0';
+    }
+    function getLangShort(code) { return (LANGUAGES.find(l => l.code === code) || { short: code }).short; }
+    function getColorObj(id) { return ACCENT_COLORS.find(c => c.id === id) || ACCENT_COLORS[0]; }
+
+    // =========================================================================
+    // 5. DEFAULT DEMO PROJECT
+    // =========================================================================
+    function createDemoData() {
+      const projId = 'proj_demo_biz';
+      const sec1 = 'sec_demo_1';
+      const sec2 = 'sec_demo_2';
+      const now = Date.now();
+      return {
+        updatedAt: now,
+        projects: [
+          {
+            id: projId,
+            title: 'Business Englisch – Smart Phrases',
+            emoji: '💼',
+            color: 'indigo',
+            sourceLang: 'en-US',
+            targetLang: 'de-DE',
+            isDemo: true,
+            createdAt: now,
+            highscores: { matchBestMs: null, blitzBest: 0 },
+            sections: [
+              { id: sec1, name: 'Kapitel 1: Meetings & Kommunikation' },
+              { id: sec2, name: 'Kapitel 2: Strategie & Projekte' },
+            ],
+            cards: [
+              { id: uid('c'), sectionId: sec1, front: 'to touch base', back: 'sich kurz abstimmen', example: 'Let’s touch base next Monday to review the draft.', mnemonic: 'Wie beim Baseball kurz die Base berühren = kurzes Update.', box: 1, nextReview: now, wrongCount: 0, rightCount: 0, fav: false },
+              { id: uid('c'), sectionId: sec1, front: 'to be on the same page', back: 'auf dem gleichen Stand sein', example: 'I want to make sure we are all on the same page.', mnemonic: 'Alle lesen auf derselben Buchseite.', box: 2, nextReview: now, wrongCount: 0, rightCount: 1, fav: true },
+              { id: uid('c'), sectionId: sec1, front: 'to wrap up', back: 'abschließen / beenden', example: 'Let’s wrap up the meeting before noon.', mnemonic: 'Wie ein Geschenk einpacken (wrap) = fertig machen.', box: 1, nextReview: now, wrongCount: 1, rightCount: 0, fav: false },
+              { id: uid('c'), sectionId: sec1, front: 'eloquent', back: 'wortgewandt', example: 'She delivered an eloquent presentation to the board.', mnemonic: 'Elo-quent: elegant sprechen.', box: 3, nextReview: now + 86400000, wrongCount: 0, rightCount: 2, fav: false },
+              { id: uid('c'), sectionId: sec1, front: 'consensus', back: 'Einigkeit / Konsens', example: 'The team quickly reached a consensus.', mnemonic: 'Con (zusammen) + Sensus (Sinn).', box: 1, nextReview: now, wrongCount: 2, rightCount: 0, fav: false },
+              { id: uid('c'), sectionId: sec1, front: 'ambiguous', back: 'mehrdeutig', example: 'The contract clause was deliberately ambiguous.', mnemonic: 'Ambi = zwei (wie Ambivalenz).', box: 2, nextReview: now, wrongCount: 0, rightCount: 1, fav: false },
+              { id: uid('c'), sectionId: sec2, front: 'to streamline', back: 'optimieren / verschlanken', example: 'Automation helped us streamline our onboarding.', mnemonic: 'Stromlinienförmig machen – alles Überflüssige weg.', box: 1, nextReview: now, wrongCount: 0, rightCount: 0, fav: true },
+              { id: uid('c'), sectionId: sec2, front: 'bottleneck', back: 'Engpass', example: 'Manual approvals are our biggest bottleneck.', mnemonic: 'Wörtlich: Flaschenhals, da staut sich alles.', box: 1, nextReview: now, wrongCount: 0, rightCount: 0, fav: false },
+              { id: uid('c'), sectionId: sec2, front: 'feasible', back: 'machbar', example: 'Is this launch date actually feasible?', mnemonic: 'Klingt wie „fies-ibel“ – aber es ist machbar!', box: 2, nextReview: now, wrongCount: 1, rightCount: 1, fav: false },
+              { id: uid('c'), sectionId: sec2, front: 'to leverage', back: 'gezielt nutzen / hebeln', example: 'We should leverage our partner network.', mnemonic: 'Lever = Hebel → großer Effekt mit kleinem Einsatz.', box: 4, nextReview: now + 86400000 * 3, wrongCount: 0, rightCount: 3, fav: false },
+              { id: uid('c'), sectionId: sec2, front: 'milestone', back: 'Meilenstein', example: 'Reaching 10,000 users is a huge milestone.', mnemonic: 'Mile (Meile) + Stone (Stein).', box: 5, nextReview: now + 86400000 * 14, wrongCount: 0, rightCount: 5, fav: false },
+              { id: uid('c'), sectionId: sec2, front: 'resilient', back: 'widerstandsfähig', example: 'A resilient supply chain handles disruptions well.', mnemonic: 'Springt zurück wie ein Silikonball.', box: 1, nextReview: now, wrongCount: 0, rightCount: 0, fav: false },
+            ]
+          }
+        ],
+        stats: {
+          xp: 120,
+          streak: 1,
+          lastStudyDate: todayKey(),
+          dailyGoal: 20,
+          dailyLog: { [todayKey()]: 4 }
+        },
+        settings: {
+          theme: 'light',
+          sound: true
+        }
+      };
+    }
+
+    // =========================================================================
+    // 6. GLOBAL STATE & FIREBASE REST API ENGINE
+    // =========================================================================
+    const state = {
+      dbUrl: (localStorage.getItem(LS_KEYS.DB_URL) || DEFAULT_FIREBASE_URL).replace(/\/+$/, ''),
+      auth: null, // { mode: 'cloud'|'guest', username, displayName, vaultId }
+      syncStatus: 'guest', // cloud | saving | offline | guest
+      view: 'dashboard',
+      activeProjectId: 'proj_demo_biz',
+      projectTab: 'vocab',
+      learnMode: 'leitner',
+      learnSettings: {
+        direction: 'front-to-back',
+        sectionFilter: 'all',
+        strictTyping: false,
+        fcHardOnly: false,
+      },
+      data: createDemoData(),
+      session: null,
+      vocabSearch: '',
+      vocabSectionFilter: 'all',
+      vocabBoxFilter: 'all',
+      promptOpts: { examples: true, mnemonics: true, articles: true, codeblockOnly: true },
+      importText: '',
+      importSectionId: '',
+      importNewSectionName: '',
+    };
+
+    let saveDebounce = null;
+    let activeInterval = null;
+    let pullInterval = null;
+
+    function clearTimers() {
+      if (activeInterval) { clearInterval(activeInterval); activeInterval = null; }
+    }
+
+    async function fbRequest(path, method = 'GET', body = null) {
+      const url = `${state.dbUrl.replace(/\/+$/, '')}${path}`;
+      const opts = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts);
+      if (res.status === 401 || res.status === 403) {
+        const err = new Error('FIREBASE_RULES_BLOCKED');
+        err.status = res.status;
+        throw err;
+      }
+      if (!res.ok) {
+        const err = new Error(`HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return await res.json();
+    }
+
+    function showFirebaseRulesErrorModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center">
+                <i data-lucide="shield-alert" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-lg">Firebase Regeln blockieren Zugriff</h3>
+                <p class="text-xs text-slate-500">Fehler 401/403 – Schnell behoben!</p>
+              </div>
+            </div>
+            <button id="fr-close" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 mb-3 leading-relaxed">
+            Öffne in deiner Firebase Console die <strong>Realtime Database → Regeln (Rules)</strong>, füge diesen JSON-Block ein und klicke auf <strong>Veröffentlichen</strong>:
+          </p>
+          <pre class="p-3.5 rounded-2xl bg-slate-900 text-emerald-300 text-xs font-mono overflow-x-auto mb-4">${escapeHtml(FIREBASE_RULES_JSON)}</pre>
+          <div class="flex justify-end gap-2">
+            <button id="fr-copy" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Regeln kopieren
+            </button>
+            <button id="fr-ok" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Schließen</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('fr-close').onclick = closeModal;
+      document.getElementById('fr-ok').onclick = closeModal;
+      document.getElementById('fr-copy').onclick = () => copyToClipboard(FIREBASE_RULES_JSON, 'Firebase Regeln kopiert!');
+    }
+
+    function updateSyncBadge() {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-status-label');
+      if (!dot || !label) return;
+      if (state.syncStatus === 'cloud') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]';
+        label.textContent = state.auth?.displayName ? `${state.auth.displayName} • Cloud` : 'Cloud aktiv';
+      } else if (state.syncStatus === 'saving') {
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-500 animate-pulse';
+        label.textContent = 'Speichere…';
+      } else if (state.syncStatus === 'offline') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        label.textContent = 'Offline (lokal)';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        label.textContent = 'Lokal (Gast)';
+      }
+    }
+
+    function saveData() {
+      state.data.updatedAt = Date.now();
+      try { localStorage.setItem(LS_KEYS.DATA, JSON.stringify(state.data)); } catch (e) {}
+      updateSidebarStats();
+
+      if (!state.auth || state.auth.mode !== 'cloud' || !state.auth.vaultId) {
+        state.syncStatus = 'guest';
+        updateSyncBadge();
+        return;
+      }
+
+      state.syncStatus = 'saving';
+      updateSyncBadge();
+      clearTimeout(saveDebounce);
+      saveDebounce = setTimeout(async () => {
+        try {
+          await fbRequest(`/vaults/${state.auth.vaultId}.json`, 'PUT', state.data);
+          state.syncStatus = 'cloud';
+          updateSyncBadge();
+        } catch (err) {
+          if (err.message === 'FIREBASE_RULES_BLOCKED') showFirebaseRulesErrorModal();
+          state.syncStatus = 'offline';
+          updateSyncBadge();
+        }
+      }, 800);
+    }
+
+    async function pullFromCloud(silent = true) {
+      if (!state.auth || state.auth.mode !== 'cloud' || !state.auth.vaultId) return;
+      try {
+        const cloudData = await fbRequest(`/vaults/${state.auth.vaultId}.json`, 'GET');
+        if (cloudData && cloudData.projects) {
+          const cloudTime = cloudData.updatedAt || 0;
+          const localTime = state.data.updatedAt || 0;
+          if (cloudTime > localTime) {
+            state.data = cloudData;
+            localStorage.setItem(LS_KEYS.DATA, JSON.stringify(state.data));
+            applyTheme(state.data.settings?.theme || 'light');
+            if (state.data.projects.length > 0 && !state.data.projects.find(p => p.id === state.activeProjectId)) {
+              state.activeProjectId = state.data.projects[0].id;
+            }
+            if (state.view === 'dashboard' || state.view === 'stats' || (state.view === 'project' && state.projectTab === 'vocab')) {
+              renderApp();
+            } else {
+              updateSidebarStats();
+            }
+            if (!silent) showToast('Neuere Cloud-Daten geladen!', 'success');
+          } else if (!silent) {
+            showToast('Alles auf dem neuesten Stand ✓', 'success');
+          }
+        }
+        state.syncStatus = 'cloud';
+        updateSyncBadge();
+      } catch (err) {
+        if (err.message === 'FIREBASE_RULES_BLOCKED' && !silent) showFirebaseRulesErrorModal();
+        state.syncStatus = 'offline';
+        updateSyncBadge();
+      }
+    }
+
+    // =========================================================================
+    // 7. AUTHENTICATION (REGISTER, LOGIN, GUEST, MAGIC-LINK AUTOLOGIN)
+    // =========================================================================
+    async function registerAccount(rawUsername, password, migrateLocal = false) {
+      const u = normalizeUsername(rawUsername);
+      if (u.length < 3) throw new Error('Benutzername muss mind. 3 Zeichen (a-z, 0-9, ., _, -) haben.');
+      if (password.length < 6) throw new Error('Passwort muss mindestens 6 Zeichen lang sein.');
+
+      const existing = await fbRequest(`/usernames/${u}.json`, 'GET');
+      if (existing) throw new Error('Dieser Benutzername ist leider schon vergeben.');
+
+      const salt = generateHexSalt(16);
+      const authHash = await sha256(`auth:${u}:${salt}:${password}`);
+      const vaultId = (await sha256(`vault:${u}:${salt}:${password}`)).slice(0, 40);
+      const displayName = rawUsername.trim() || u;
+
+      await fbRequest(`/usernames/${u}.json`, 'PUT', {
+        salt,
+        authHash,
+        displayName,
+        createdAt: Date.now()
+      });
+
+      const initialData = migrateLocal ? { ...state.data, updatedAt: Date.now() } : createDemoData();
+      await fbRequest(`/vaults/${vaultId}.json`, 'PUT', initialData);
+
+      state.auth = { mode: 'cloud', username: u, displayName, vaultId };
+      state.data = initialData;
+      state.activeProjectId = state.data.projects[0]?.id || null;
+      localStorage.setItem(LS_KEYS.SESSION, JSON.stringify(state.auth));
+      localStorage.setItem(LS_KEYS.DATA, JSON.stringify(state.data));
+      state.syncStatus = 'cloud';
+      enterApp();
+      fireConfetti();
+      showToast(`Willkommen, ${displayName}! Cloud-Account erstellt.`, 'success');
+    }
+
+    async function loginAccount(rawUsername, password) {
+      const u = normalizeUsername(rawUsername);
+      if (!u || !password) throw new Error('Bitte Benutzername und Passwort eingeben.');
+
+      const record = await fbRequest(`/usernames/${u}.json`, 'GET');
+      if (!record || !record.salt || !record.authHash) {
+        throw new Error('Benutzername nicht gefunden.');
+      }
+
+      const checkHash = await sha256(`auth:${u}:${record.salt}:${password}`);
+      if (checkHash !== record.authHash) {
+        throw new Error('Falsches Passwort.');
+      }
+
+      const vaultId = (await sha256(`vault:${u}:${record.salt}:${password}`)).slice(0, 40);
+      let vaultData = await fbRequest(`/vaults/${vaultId}.json`, 'GET');
+      if (!vaultData || !vaultData.projects) {
+        vaultData = createDemoData();
+        await fbRequest(`/vaults/${vaultId}.json`, 'PUT', vaultData);
+      }
+
+      state.auth = { mode: 'cloud', username: u, displayName: record.displayName || u, vaultId };
+      state.data = vaultData;
+      state.activeProjectId = state.data.projects[0]?.id || null;
+      localStorage.setItem(LS_KEYS.SESSION, JSON.stringify(state.auth));
+      localStorage.setItem(LS_KEYS.DATA, JSON.stringify(state.data));
+      state.syncStatus = 'cloud';
+      enterApp();
+      showToast(`Eingeloggt als ${state.auth.displayName}!`, 'success');
+    }
+
+    function startGuestMode() {
+      const savedData = localStorage.getItem(LS_KEYS.DATA);
+      if (savedData) {
+        try { state.data = JSON.parse(savedData); } catch (e) { state.data = createDemoData(); }
+      } else {
+        state.data = createDemoData();
+      }
+      state.auth = { mode: 'guest', username: 'gast', displayName: 'Gast', vaultId: null };
+      state.activeProjectId = state.data.projects[0]?.id || null;
+      localStorage.setItem(LS_KEYS.SESSION, JSON.stringify(state.auth));
+      state.syncStatus = 'guest';
+      enterApp();
+      showToast('Gast-Modus gestartet (lokal gespeichert).', 'info');
+    }
+
+    function logoutAccount() {
+      clearTimers();
+      if (pullInterval) { clearInterval(pullInterval); pullInterval = null; }
+      localStorage.removeItem(LS_KEYS.SESSION);
+      state.auth = null;
+      state.session = null;
+      closeModal();
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('flex');
+      renderAuthScreen('login');
+      showToast('Erfolgreich ausgeloggt.', 'info');
+    }
+
+    async function checkMagicLinkAutologin() {
+      const hash = window.location.hash || '';
+      if (!hash.startsWith('#autologin=')) return false;
+      try {
+        const b64 = decodeURIComponent(hash.slice('#autologin='.length));
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(b64))));
+        if (decoded && decoded.u && decoded.v) {
+          // Clean URL immediately
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          } else {
+            window.location.hash = '';
+          }
+          state.auth = { mode: 'cloud', username: decoded.u, displayName: decoded.d || decoded.u, vaultId: decoded.v };
+          localStorage.setItem(LS_KEYS.SESSION, JSON.stringify(state.auth));
+          let vaultData = await fbRequest(`/vaults/${decoded.v}.json`, 'GET');
+          if (vaultData && vaultData.projects) {
+            state.data = vaultData;
+            localStorage.setItem(LS_KEYS.DATA, JSON.stringify(state.data));
+          }
+          state.activeProjectId = state.data.projects[0]?.id || null;
+          state.syncStatus = 'cloud';
+          enterApp();
+          showToast(`Per Magic-Link eingeloggt als ${state.auth.displayName}!`, 'success');
+          return true;
+        }
+      } catch (e) {
+        console.error('Magic link error:', e);
+      }
+      return false;
+    }
+
+    function renderAuthScreen(tab = 'login', migrateLocal = false) {
+      const el = document.getElementById('auth-screen');
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="w-full max-w-md bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-3xl shadow-2xl p-7 sm:p-8 animate-pop">
+          <div class="text-center mb-6">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-purple-600 flex items-center justify-center text-white shadow-glow mx-auto mb-3">
+              <i data-lucide="sparkles" class="w-7 h-7"></i>
+            </div>
+            <h1 class="font-display font-extrabold text-2xl tracking-tight">VocaFlow Cloud</h1>
+            <p class="text-xs text-slate-500 mt-1">${migrateLocal ? 'Lokale Vokabeln jetzt in die Cloud sichern' : 'Hocheffizientes Vokabellernen auf allen Geräten'}</p>
+          </div>
+
+          <!-- Tabs -->
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 mb-5">
+            <button id="atab-login" class="py-2 rounded-xl text-xs font-bold transition-all ${tab === 'login' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500'}">Einloggen</button>
+            <button id="atab-reg" class="py-2 rounded-xl text-xs font-bold transition-all ${tab === 'register' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500'}">Registrieren</button>
+          </div>
+
+          <form id="auth-form" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Benutzername</label>
+              <input id="auth-user" type="text" required autocomplete="username" placeholder="z. B. max.muster" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Passwort ${tab === 'register' ? '(min. 6 Zeichen)' : ''}</label>
+              <input id="auth-pass" type="password" required autocomplete="${tab === 'register' ? 'new-password' : 'current-password'}" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            ${tab === 'register' ? `
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Passwort bestätigen</label>
+                <input id="auth-pass2" type="password" required autocomplete="new-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            ` : ''}
+
+            <p id="auth-err" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 dark:bg-rose-950/50 p-2.5 rounded-xl"></p>
+
+            <button id="auth-submit" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:opacity-95 text-white font-bold text-sm shadow-glow transition-all active:scale-95">
+              ${tab === 'login' ? 'Einloggen & Synchronisieren' : (migrateLocal ? 'Account erstellen & Daten sichern' : 'Kostenlosen Account erstellen')}
+            </button>
+          </form>
+
+          ${!migrateLocal ? `
+            <div class="mt-5 pt-5 border-t border-slate-200/80 dark:border-slate-800 text-center">
+              <button id="btn-guest-mode" class="text-xs font-semibold text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                Erstmal lokal ohne Account testen →
+              </button>
+            </div>
+          ` : `
+            <div class="mt-4 text-center">
+              <button id="btn-cancel-mig" class="text-xs font-semibold text-slate-400 hover:text-slate-600">Zurück zum Gast-Modus</button>
+            </div>
+          `}
+        </div>
+      `;
+      lucide.createIcons();
+
+      document.getElementById('atab-login').onclick = () => renderAuthScreen('login', migrateLocal);
+      document.getElementById('atab-reg').onclick = () => renderAuthScreen('register', migrateLocal);
+      document.getElementById('btn-guest-mode')?.addEventListener('click', startGuestMode);
+      document.getElementById('btn-cancel-mig')?.addEventListener('click', () => {
+        el.classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('flex');
+      });
+
+      document.getElementById('auth-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('auth-err');
+        const btn = document.getElementById('auth-submit');
+        errEl.classList.add('hidden');
+        const user = document.getElementById('auth-user').value;
+        const pass = document.getElementById('auth-pass').value;
+
+        if (tab === 'register') {
+          const pass2 = document.getElementById('auth-pass2').value;
+          if (pass !== pass2) {
+            errEl.textContent = 'Die Passwörter stimmen nicht überein.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Verbinde mit Cloud…';
+        try {
+          if (tab === 'register') await registerAccount(user, pass, migrateLocal);
+          else await loginAccount(user, pass);
+        } catch (err) {
+          if (err.message === 'FIREBASE_RULES_BLOCKED') {
+            showFirebaseRulesErrorModal();
+          } else {
+            errEl.textContent = err.message || 'Verbindungsfehler.';
+            errEl.classList.remove('hidden');
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = tab === 'login' ? 'Einloggen & Synchronisieren' : 'Kostenlosen Account erstellen';
+        }
+      };
+    }
+
+    function enterApp() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      const shell = document.getElementById('app-shell');
+      shell.classList.remove('hidden');
+      shell.classList.add('flex');
+      applyTheme(state.data.settings?.theme || 'light');
+      updateSyncBadge();
+      renderApp();
+
+      if (pullInterval) clearInterval(pullInterval);
+      if (state.auth?.mode === 'cloud') {
+        pullInterval = setInterval(() => pullFromCloud(true), 45000);
+      }
+    }
+
+    // =========================================================================
+    // 8. CLOUD / ACCOUNT / QR-CODE MODAL & PROJECT SHARING
+    // =========================================================================
+    function openCloudModal() {
+      const isCloud = state.auth?.mode === 'cloud';
+      const magicPayload = isCloud ? btoa(unescape(encodeURIComponent(JSON.stringify({ u: state.auth.username, d: state.auth.displayName, v: state.auth.vaultId })))) : '';
+      const magicLink = isCloud ? `${window.location.origin}${window.location.pathname}#autologin=${encodeURIComponent(magicPayload)}` : '';
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-5">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <i data-lucide="cloud" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-lg">${isCloud ? `Hallo, ${escapeHtml(state.auth.displayName)}` : 'Gast-Modus (Lokal)'}</h3>
+                <p class="text-xs text-slate-500">${isCloud ? `@${escapeHtml(state.auth.username)} • Multi-Device Sync` : 'Daten nur auf diesem Gerät gespeichert'}</p>
+              </div>
+            </div>
+            <button id="cm-close" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+
+          ${isCloud ? `
+            <!-- QR Code & Magic Link -->
+            <div class="rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 dark:from-indigo-950/40 dark:to-violet-950/30 border border-indigo-200/70 dark:border-indigo-800/50 p-4 mb-5">
+              <div class="flex flex-col sm:flex-row items-center gap-4">
+                <div id="qr-container" class="bg-white p-2.5 rounded-2xl shadow-sm shrink-0 flex items-center justify-center w-[132px] h-[132px]"></div>
+                <div class="text-center sm:text-left">
+                  <p class="text-xs font-bold text-indigo-700 dark:text-indigo-300 mb-1">Sofort-Login am Handy (QR-Code)</p>
+                  <p class="text-[11px] text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">Scanne den Code mit deiner Handy-Kamera oder kopiere den Magic-Link, um ohne Passwort direkt eingeloggt zu sein.</p>
+                  <button id="cm-copy-magic" class="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95">
+                    <i data-lucide="link" class="w-3.5 h-3.5"></i> Schnell-Login-Link kopieren
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 mb-5">
+              <button id="cm-sync-now" class="py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Jetzt synchronisieren
+              </button>
+              <button id="cm-logout" class="py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-1.5">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Ausloggen
+              </button>
+            </div>
+          ` : `
+            <div class="rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 p-4 mb-5 text-center">
+              <p class="text-xs text-slate-700 dark:text-slate-300 mb-3">Erstelle jetzt einen kostenlosen Cloud-Account, um deine lokalen Vokabeln auf Handy, Tablet & PC zu synchronisieren.</p>
+              <button id="cm-upgrade" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-glow">Account erstellen & Daten übernehmen</button>
+            </div>
+          `}
+
+          <!-- Firebase URL Setting -->
+          <div class="border-t border-slate-200 dark:border-slate-800 pt-4 mb-4">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Firebase Realtime Database URL</label>
+            <div class="flex gap-2">
+              <input id="cm-dburl" type="text" value="${escapeHtml(state.dbUrl)}" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono" />
+              <button id="cm-save-url" class="px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">Speichern</button>
+            </div>
+          </div>
+
+          <!-- Offline Backup -->
+          <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Offline-Backup (JSON)</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="cm-export" class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold">
+                <i data-lucide="download" class="w-4 h-4 text-indigo-500"></i> Exportieren
+              </button>
+              <label class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4 text-emerald-500"></i> Importieren
+                <input id="cm-import" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+      `);
+
+      document.getElementById('cm-close').onclick = closeModal;
+
+      if (isCloud) {
+        const qrBox = document.getElementById('qr-container');
+        try {
+          if (typeof QRCode !== 'undefined') {
+            new QRCode(qrBox, { text: magicLink, width: 112, height: 112, colorDark: '#1e1b4b', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.L });
+          } else {
+            throw new Error('No QRCode lib');
+          }
+        } catch (e) {
+          qrBox.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=112x112&data=${encodeURIComponent(magicLink)}" alt="QR Code" class="w-28 h-28 rounded-lg" />`;
+        }
+        document.getElementById('cm-copy-magic').onclick = () => copyToClipboard(magicLink, 'Schnell-Login-Link kopiert!');
+        document.getElementById('cm-sync-now').onclick = () => pullFromCloud(false);
+        document.getElementById('cm-logout').onclick = logoutAccount;
+      } else {
+        document.getElementById('cm-upgrade').onclick = () => {
+          closeModal();
+          document.getElementById('app-shell').classList.add('hidden');
+          document.getElementById('app-shell').classList.remove('flex');
+          renderAuthScreen('register', true);
+        };
+      }
+
+      document.getElementById('cm-save-url').onclick = () => {
+        const v = document.getElementById('cm-dburl').value.trim().replace(/\/+$/, '');
+        if (!v.startsWith('https://')) return showToast('URL muss mit https:// beginnen.', 'warning');
+        state.dbUrl = v;
+        localStorage.setItem(LS_KEYS.DB_URL, v);
+        showToast('Firebase URL gespeichert!', 'success');
+      };
+
+      document.getElementById('cm-export').onclick = () => {
+        const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `vocaflow-backup-${todayKey()}.json`; a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup heruntergeladen!', 'success');
+      };
+
+      document.getElementById('cm-import').onchange = (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const parsed = JSON.parse(r.result);
+            if (!parsed.projects) throw new Error('Invalid');
+            state.data = parsed;
+            saveData();
+            closeModal();
+            renderApp();
+            showToast('Backup importiert!', 'success');
+          } catch (err) { showToast('Ungültige JSON-Datei.', 'error'); }
+        };
+        r.readAsText(f);
+      };
+    }
+
+    async function shareProject(project) {
+      const code = `VF-${Math.floor(1000 + Math.random() * 9000)}`;
+      const cleanCopy = {
+        title: project.title,
+        emoji: project.emoji || '📚',
+        color: project.color || 'indigo',
+        sourceLang: project.sourceLang,
+        targetLang: project.targetLang,
+        sections: project.sections,
+        cards: project.cards.map(c => ({
+          id: uid('c'),
+          sectionId: c.sectionId,
+          front: c.front,
+          back: c.back,
+          example: c.example || '',
+          mnemonic: c.mnemonic || '',
+          box: 1,
+          nextReview: Date.now(),
+          wrongCount: 0,
+          rightCount: 0,
+          fav: false
+        })),
+        sharedAt: Date.now()
+      };
+
+      try {
+        await fbRequest(`/shared/${code}.json`, 'PUT', cleanCopy);
+        openModal(`
+          <div class="p-6 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 mx-auto flex items-center justify-center mb-3">
+              <i data-lucide="share-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-display font-bold text-lg mb-1">Projekt geteilt!</h3>
+            <p class="text-xs text-slate-500 mb-4">Gib diesen Code an deine Kollegen weiter. Sie können „${escapeHtml(project.title)}“ damit direkt in ihren Account laden (ohne deinen Lernfortschritt).</p>
+            <div class="flex items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800 rounded-2xl px-4 py-3 mb-5">
+              <code class="font-mono font-extrabold text-xl tracking-widest text-indigo-600 dark:text-indigo-400">${code}</code>
+              <button id="sh-copy" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Kopieren
+              </button>
+            </div>
+            <button id="sh-close" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">Fertig</button>
+          </div>
+        `);
+        document.getElementById('sh-copy').onclick = () => copyToClipboard(code, `Teilen-Code ${code} kopiert!`);
+        document.getElementById('sh-close').onclick = closeModal;
+      } catch (err) {
+        if (err.message === 'FIREBASE_RULES_BLOCKED') showFirebaseRulesErrorModal();
+        else showToast('Teilen fehlgeschlagen (keine Verbindung).', 'error');
+      }
+    }
+
+    function openImportSharedModal() {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-display font-bold text-lg">Projekt per Code importieren</h3>
+            <button id="is-close" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">Gib den Teilen-Code eines Kollegen ein (z. B. <code>VF-4829</code>):</p>
+          <input id="is-code" type="text" placeholder="VF-4829" class="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono uppercase text-base font-bold mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="flex justify-end gap-2">
+            <button id="is-cancel" class="px-4 py-2 rounded-xl text-xs font-bold">Abbrechen</button>
+            <button id="is-load" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-glow">Projekt laden</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('is-close').onclick = closeModal;
+      document.getElementById('is-cancel').onclick = closeModal;
+      document.getElementById('is-load').onclick = async () => {
+        const code = document.getElementById('is-code').value.trim().toUpperCase();
+        if (!code) return;
+        try {
+          const shared = await fbRequest(`/shared/${code}.json`, 'GET');
+          if (!shared || !shared.title) {
+            showToast('Kein Projekt unter diesem Code gefunden.', 'error');
+            return;
+          }
+          const newProj = {
+            ...shared,
+            id: uid('proj'),
+            createdAt: Date.now(),
+            highscores: { matchBestMs: null, blitzBest: 0 },
+            cards: (shared.cards || []).map(c => ({ ...c, id: uid('c'), box: 1, nextReview: Date.now(), wrongCount: 0, rightCount: 0, fav: false }))
+          };
+          state.data.projects.unshift(newProj);
+          state.activeProjectId = newProj.id;
+          saveData();
+          closeModal();
+          state.view = 'project';
+          state.projectTab = 'vocab';
+          renderApp();
+          fireConfetti();
+          showToast(`„${newProj.title}“ (${newProj.cards.length} Vokabeln) importiert!`, 'success');
+        } catch (err) {
+          if (err.message === 'FIREBASE_RULES_BLOCKED') showFirebaseRulesErrorModal();
+          else showToast('Fehler beim Laden.', 'error');
+        }
+      };
+    }
+
+    // =========================================================================
+    // 9. SRS & PROGRESS HELPERS
+    // =========================================================================
+    function recordStudyActivity(xpGain = 10) {
+      const today = todayKey();
+      const stats = state.data.stats;
+      if (!stats.dailyLog) stats.dailyLog = {};
+      stats.dailyLog[today] = (stats.dailyLog[today] || 0) + 1;
+      stats.xp = (stats.xp || 0) + xpGain;
+      if (stats.lastStudyDate !== today) {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        stats.streak = stats.lastStudyDate === yesterday ? (stats.streak || 0) + 1 : 1;
+        stats.lastStudyDate = today;
+      }
+      saveData();
+    }
+
+    function updateCardSRS(project, card, rating) {
+      const now = Date.now();
+      let newBox = card.box || 1;
+      if (rating === 'again') { newBox = 1; card.wrongCount = (card.wrongCount || 0) + 1; }
+      else if (rating === 'hard') { newBox = Math.max(1, newBox); card.rightCount = (card.rightCount || 0) + 1; }
+      else if (rating === 'good') { newBox = Math.min(5, newBox + 1); card.rightCount = (card.rightCount || 0) + 1; }
+      else if (rating === 'easy') { newBox = Math.min(5, newBox + 2); card.rightCount = (card.rightCount || 0) + 1; }
+      card.box = newBox;
+      card.nextReview = now + BOX_CONFIG[newBox].days * 86400000;
+      recordStudyActivity(rating === 'again' ? 3 : (rating === 'easy' ? 15 : 10));
+    }
+
+    function getActiveProject() {
+      return state.data.projects.find(p => p.id === state.activeProjectId) || state.data.projects[0] || null;
+    }
+
+    function getFilteredCards(project, filter = state.learnSettings.sectionFilter) {
+      if (!project) return [];
+      const now = Date.now();
+      if (filter === 'all') return [...project.cards];
+      if (filter === 'due') return project.cards.filter(c => (c.nextReview || 0) <= now);
+      if (filter === 'problem') return project.cards.filter(c => (c.wrongCount || 0) >= 2 || (c.box === 1 && (c.wrongCount || 0) >= 1));
+      if (filter === 'fav') return project.cards.filter(c => c.fav);
+      return project.cards.filter(c => c.sectionId === filter);
+    }
+
+    function getCardPromptAnswer(card, project, direction = state.learnSettings.direction) {
+      let dir = direction;
+      if (dir === 'mixed') dir = Math.random() < 0.5 ? 'front-to-back' : 'back-to-front';
+      if (dir === 'front-to-back') {
+        return { prompt: card.front, answer: card.back, promptLang: project.sourceLang, answerLang: project.targetLang, dirLabel: `${getLangShort(project.sourceLang)} → ${getLangShort(project.targetLang)}` };
+      }
+      return { prompt: card.back, answer: card.front, promptLang: project.targetLang, answerLang: project.sourceLang, dirLabel: `${getLangShort(project.targetLang)} → ${getLangShort(project.sourceLang)}` };
+    }
+
+    // =========================================================================
+    // 10. UI HELPERS (Toast, Modal, Theme, Sidebar)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const root = document.getElementById('toast-root');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm font-semibold animate-pop ${colors[type] || colors.info}`;
+      el.textContent = message;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function openModal(html) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-pop">${html}</div>`;
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.classList.remove('flex');
+      root.innerHTML = '';
+    }
+    document.getElementById('modal-root').addEventListener('click', (e) => { if (e.target.id === 'modal-root') closeModal(); });
+
+    function applyTheme(theme) {
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+      document.documentElement.classList.toggle('light', theme !== 'dark');
+      const icon = document.getElementById('theme-icon');
+      if (icon) { icon.setAttribute('data-lucide', theme === 'dark' ? 'sun' : 'moon'); lucide.createIcons(); }
+    }
+
+    function updateSoundIcon() {
+      const icon = document.getElementById('sound-icon');
+      if (icon) { icon.setAttribute('data-lucide', state.data.settings.sound ? 'volume-2' : 'volume-x'); lucide.createIcons(); }
+    }
+
+    function updateSidebarStats() {
+      const stats = state.data.stats;
+      const todayCount = (stats.dailyLog && stats.dailyLog[todayKey()]) || 0;
+      const goal = stats.dailyGoal || 20;
+      const pct = Math.min(100, Math.round((todayCount / goal) * 100));
+      const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      set('sidebar-streak', `${stats.streak || 0} Tage Streak`);
+      set('sidebar-xp', `${stats.xp || 0} XP`);
+      set('sidebar-goal-text', `${todayCount} / ${goal} heute gelernt`);
+      const bar = document.getElementById('sidebar-goal-bar');
+      if (bar) bar.style.width = `${pct}%`;
+    }
+
+    function renderNavigation() {
+      const navItems = [
+        { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+        { id: 'project', label: 'Projekte & Vokabeln', icon: 'folder-kanban' },
+        { id: 'learn', label: 'Lernen & Modi', icon: 'graduation-cap' },
+        { id: 'stats', label: 'Statistiken', icon: 'bar-chart-3' },
+      ];
+
+      document.getElementById('desktop-nav').innerHTML = navItems.map(item => {
+        const active = state.view === item.id;
+        return `
+          <button data-nav="${item.id}" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+            active ? 'bg-indigo-600 text-white shadow-glow' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+          }">
+            <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+            <span>${item.label}</span>
+          </button>
+        `;
+      }).join('') + `
+        <div class="pt-5 pb-2 px-3 flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Meine Projekte</span>
+          <button id="btn-sidebar-new-proj" title="Neues Projekt" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-indigo-600"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+        </div>
+        <div class="space-y-1">
+          ${state.data.projects.map(p => {
+            const isSel = state.activeProjectId === p.id && (state.view === 'project' || state.view === 'learn');
+            return `
+              <button data-open-project="${p.id}" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                isSel ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+              }">
+                <span class="flex items-center gap-2 truncate"><span class="text-base">${p.emoji || '📚'}</span><span class="truncate">${escapeHtml(p.title)}</span></span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">${p.cards.length}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      document.getElementById('mobile-nav').innerHTML = navItems.map(item => `
+        <button data-nav="${item.id}" class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all ${
+          state.view === item.id ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'
+        }">
+          <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">${item.label.split(' ')[0]}</span>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { clearTimers(); state.view = b.dataset.nav; state.session = null; renderApp(); });
+      document.querySelectorAll('[data-open-project]').forEach(b => b.onclick = () => { clearTimers(); state.activeProjectId = b.dataset.openProject; state.view = 'project'; state.projectTab = 'vocab'; state.session = null; renderApp(); });
+      document.getElementById('btn-sidebar-new-proj')?.addEventListener('click', () => openProjectModal());
+    }
+
+    // =========================================================================
+    // 11. PROJECT CREATE / EDIT MODAL
+    // =========================================================================
+    function openProjectModal(project = null) {
+      const isEdit = !!project;
+      const p = project || { title: '', emoji: '📚', color: 'indigo', sourceLang: 'en-US', targetLang: 'de-DE' };
+      const emojis = ['📚', '💼', '🇬🇧', '🇪🇸', '🇫🇷', '🇮🇹', '🇩🇪', '🇯🇵', '🏛️', '🚀', '🧠', '✈️'];
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="font-display font-bold text-lg">${isEdit ? 'Projekt bearbeiten' : 'Neues Projekt erstellen'}</h3>
+            <button id="pm-close" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1.5">Projekttitel</label>
+              <input id="pm-title" type="text" value="${escapeHtml(p.title)}" placeholder="z. B. Englisch C1, Spanisch Urlaub" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1.5">Icon / Emoji</label>
+              <div class="flex flex-wrap gap-2" id="pm-emojis">
+                ${emojis.map(em => `<button type="button" data-em="${em}" class="w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition-all ${p.emoji === em ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 scale-105' : 'border-slate-200 dark:border-slate-700'}">${em}</button>`).join('')}
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1.5">Akzentfarbe</label>
+              <div class="flex flex-wrap gap-2" id="pm-colors">
+                ${ACCENT_COLORS.map(c => `<button type="button" data-col="${c.id}" class="w-8 h-8 rounded-full ${c.bg} transition-all ${p.color === c.id ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110' : 'opacity-75 hover:opacity-100'}"></button>`).join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1.5">Ausgangssprache</label>
+                <select id="pm-source" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                  ${LANGUAGES.map(l => `<option value="${l.code}" ${p.sourceLang === l.code ? 'selected' : ''}>${l.name}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1.5">Zielsprache</label>
+                <select id="pm-target" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                  ${LANGUAGES.map(l => `<option value="${l.code}" ${p.targetLang === l.code ? 'selected' : ''}>${l.name}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="pt-2 flex justify-end gap-2">
+              <button id="pm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-semibold">Abbrechen</button>
+              <button id="pm-save" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-glow">${isEdit ? 'Speichern' : 'Projekt starten'}</button>
+            </div>
+          </div>
+        </div>
+      `);
+
+      let selectedEmoji = p.emoji, selectedColor = p.color;
+      document.getElementById('pm-close').onclick = closeModal;
+      document.getElementById('pm-cancel').onclick = closeModal;
+      document.querySelectorAll('#pm-emojis button').forEach(b => {
+        b.onclick = () => {
+          selectedEmoji = b.dataset.em;
+          document.querySelectorAll('#pm-emojis button').forEach(x => x.className = 'w-9 h-9 rounded-xl text-lg flex items-center justify-center border border-slate-200 dark:border-slate-700 transition-all');
+          b.className = 'w-9 h-9 rounded-xl text-lg flex items-center justify-center border border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 scale-105 transition-all';
+        };
+      });
+      document.querySelectorAll('#pm-colors button').forEach(b => {
+        b.onclick = () => {
+          selectedColor = b.dataset.col;
+          document.querySelectorAll('#pm-colors button').forEach(x => {
+            const co = getColorObj(x.dataset.col);
+            x.className = `w-8 h-8 rounded-full ${co.bg} transition-all ${x.dataset.col === selectedColor ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110' : 'opacity-75 hover:opacity-100'}`;
+          });
+        };
+      });
+      document.getElementById('pm-save').onclick = () => {
+        const title = document.getElementById('pm-title').value.trim();
+        if (!title) return showToast('Bitte gib einen Projekttitel ein.', 'warning');
+        const sourceLang = document.getElementById('pm-source').value;
+        const targetLang = document.getElementById('pm-target').value;
+        if (isEdit) {
+          project.title = title; project.emoji = selectedEmoji; project.color = selectedColor;
+          project.sourceLang = sourceLang; project.targetLang = targetLang;
+          showToast('Projekt aktualisiert!', 'success');
+        } else {
+          const np = {
+            id: uid('proj'), title, emoji: selectedEmoji, color: selectedColor, sourceLang, targetLang,
+            createdAt: Date.now(), highscores: { matchBestMs: null, blitzBest: 0 },
+            sections: [{ id: uid('sec'), name: 'Abschnitt 1' }], cards: []
+          };
+          state.data.projects.unshift(np);
+          state.activeProjectId = np.id;
+          state.view = 'project';
+          state.projectTab = 'import';
+          showToast('Projekt erstellt! Lade jetzt deine Vokabeln hoch.', 'success');
+        }
+        saveData(); closeModal(); renderApp();
+      };
+    }
+
+    // =========================================================================
+    // 12. VIEW: DASHBOARD
+    // =========================================================================
+    function renderDashboard() {
+      const stats = state.data.stats;
+      const todayCount = (stats.dailyLog && stats.dailyLog[todayKey()]) || 0;
+      const goal = stats.dailyGoal || 20;
+      const goalPct = Math.min(100, Math.round((todayCount / goal) * 100));
+      const dashOffset = 226 - (226 * goalPct) / 100;
+
+      const allCards = state.data.projects.flatMap(p => p.cards);
+      const dueCount = allCards.filter(c => (c.nextReview || 0) <= Date.now()).length;
+      const masteredCount = allCards.filter(c => c.box >= 4).length;
+      const overallPct = allCards.length ? Math.round((masteredCount / allCards.length) * 100) : 0;
+      const greetingName = state.auth?.displayName || 'Gast';
+
+      document.getElementById('main-view').innerHTML = `
+        <div class="space-y-6 animate-pop">
+          <!-- Hero Card -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 text-white p-6 sm:p-8 shadow-glow relative overflow-hidden">
+              <div class="absolute -right-10 -top-10 w-52 h-52 rounded-full bg-white/10 blur-2xl"></div>
+              <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                <div>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-semibold mb-3">
+                    <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-300"></i> ${stats.streak || 0} Tage Streak • ${stats.xp || 0} XP
+                  </span>
+                  <h2 class="font-display font-extrabold text-2xl sm:text-3xl tracking-tight mb-2">Hallo, ${escapeHtml(greetingName)}!</h2>
+                  <p class="text-indigo-100 text-sm max-w-md mb-5">
+                    Du hast heute <strong class="text-white">${dueCount} fällige Vokabeln</strong>. Starte direkt mit Spaced Repetition oder dem 5er-Turbo-Flow.
+                  </p>
+                  <div class="flex flex-wrap gap-2.5">
+                    <button id="dash-quick-learn" class="px-5 py-2.5 rounded-xl bg-white text-indigo-700 font-bold text-sm hover:bg-indigo-50 transition-all active:scale-95 flex items-center gap-2 shadow-sm">
+                      <i data-lucide="play" class="w-4 h-4 fill-current"></i> Jetzt lernen
+                    </button>
+                    <button id="dash-new-proj" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-all flex items-center gap-2">
+                      <i data-lucide="plus" class="w-4 h-4"></i> Neues Projekt
+                    </button>
+                    <button id="dash-import-shared" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-all flex items-center gap-2">
+                      <i data-lucide="download-cloud" class="w-4 h-4"></i> Per Code laden
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Daily Goal Ring -->
+                <div class="flex flex-col items-center shrink-0">
+                  <div class="relative w-24 h-24 flex items-center justify-center">
+                    <svg class="w-24 h-24 -rotate-90" viewBox="0 0 80 80">
+                      <circle cx="40" cy="40" r="36" stroke="rgba(255,255,255,0.2)" stroke-width="7" fill="none" />
+                      <circle cx="40" cy="40" r="36" stroke="#ffffff" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="${dashOffset}" class="transition-all duration-700" />
+                    </svg>
+                    <span class="absolute font-display font-extrabold text-xl">${goalPct}%</span>
+                  </div>
+                  <span class="text-xs text-indigo-100 font-medium mt-1.5">Tagesziel: ${todayCount}/${goal}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- KPIs -->
+            <div class="grid grid-cols-2 lg:grid-cols-1 gap-4">
+              <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500">Fällige Karten heute</span>
+                  <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-500 flex items-center justify-center"><i data-lucide="clock" class="w-4 h-4"></i></div>
+                </div>
+                <div class="mt-2"><span class="font-display font-extrabold text-3xl">${dueCount}</span><span class="text-xs text-slate-400 ml-1.5">bereit</span></div>
+              </div>
+
+              <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-500">Gesamt-Fortschritt</span>
+                  <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-500 flex items-center justify-center"><i data-lucide="award" class="w-4 h-4"></i></div>
+                </div>
+                <div class="mt-2">
+                  <div class="flex items-baseline justify-between mb-1.5">
+                    <span class="font-display font-extrabold text-2xl">${overallPct}%</span>
+                    <span class="text-xs text-slate-400">${masteredCount}/${allCards.length}</span>
+                  </div>
+                  <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: ${overallPct}%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Projects Grid -->
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display font-bold text-lg">Deine Projekte</h3>
+              <button id="dash-new-proj-2" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Projekt hinzufügen
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${state.data.projects.map(p => {
+                const col = getColorObj(p.color);
+                const total = p.cards.length;
+                const mastered = p.cards.filter(c => c.box >= 4).length;
+                const due = p.cards.filter(c => (c.nextReview || 0) <= Date.now()).length;
+                const pct = total ? Math.round((mastered / total) * 100) : 0;
+                return `
+                  <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft hover:border-indigo-300 dark:hover:border-indigo-700 transition-all flex flex-col justify-between">
+                    <div>
+                      <div class="flex items-start justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                          <div class="w-11 h-11 rounded-2xl ${col.soft} flex items-center justify-center text-2xl shrink-0">${p.emoji || '📚'}</div>
+                          <div class="min-w-0">
+                            <h4 class="font-display font-bold text-base leading-tight truncate">${escapeHtml(p.title)}</h4>
+                            <p class="text-[11px] text-slate-400 mt-0.5">${getLangShort(p.sourceLang)} ↔ ${getLangShort(p.targetLang)} • ${p.sections.length} Abschnitte</p>
+                          </div>
+                        </div>
+                        <button data-share-proj="${p.id}" title="Projekt mit Kollegen teilen" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/50 text-slate-500 hover:text-indigo-600 shrink-0">
+                          <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+
+                      <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5 mt-4">
+                        <span>${total} Vokabeln</span>
+                        <span class="font-semibold ${due > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">${due > 0 ? `${due} fällig` : 'Alles erledigt ✓'}</span>
+                      </div>
+                      <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-5">
+                        <div class="h-full ${col.bg} rounded-full transition-all" style="width: ${pct}%"></div>
+                      </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                      <button data-proj-learn="${p.id}" class="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all active:scale-95">Lernen</button>
+                      <button data-proj-open="${p.id}" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold">Verwalten</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('dash-quick-learn').onclick = () => {
+        if (state.data.projects.length === 0) return openProjectModal();
+        state.view = 'learn'; state.learnMode = 'leitner'; renderApp();
+      };
+      document.getElementById('dash-new-proj').onclick = () => openProjectModal();
+      document.getElementById('dash-new-proj-2').onclick = () => openProjectModal();
+      document.getElementById('dash-import-shared').onclick = openImportSharedModal;
+      document.querySelectorAll('[data-proj-learn]').forEach(b => b.onclick = () => { state.activeProjectId = b.dataset.projLearn; state.view = 'learn'; renderApp(); });
+      document.querySelectorAll('[data-proj-open]').forEach(b => b.onclick = () => { state.activeProjectId = b.dataset.projOpen; state.view = 'project'; state.projectTab = 'vocab'; renderApp(); });
+      document.querySelectorAll('[data-share-proj]').forEach(b => b.onclick = () => {
+        const proj = state.data.projects.find(x => x.id === b.dataset.shareProj);
+        if (proj) shareProject(proj);
+      });
+    }
+
+    // =========================================================================
+    // 13. VIEW: PROJECT DETAIL (VOCAB, IMPORT, AI PHOTO PROMPT)
+    // =========================================================================
+    function renderProjectView() {
+      const project = getActiveProject();
+      const main = document.getElementById('main-view');
+      if (!project) {
+        main.innerHTML = `<div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 text-center"><h3 class="font-display font-bold text-xl mb-3">Kein Projekt vorhanden</h3><button id="pv-create" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Neues Projekt erstellen</button></div>`;
+        document.getElementById('pv-create').onclick = () => openProjectModal();
+        return;
+      }
+
+      const tabs = [
+        { id: 'vocab', label: `Vokabeln (${project.cards.length})`, icon: 'list' },
+        { id: 'import', label: 'Hinzufügen & Import', icon: 'upload' },
+        { id: 'prompt', label: 'KI-Foto-Prompt', icon: 'sparkles' },
+      ];
+
+      main.innerHTML = `
+        <div class="space-y-6 animate-pop">
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 rounded-2xl ${getColorObj(project.color).soft} flex items-center justify-center text-3xl shrink-0">${project.emoji}</div>
+              <div>
+                <select id="pv-switcher" class="font-display font-extrabold text-xl bg-transparent focus:outline-none cursor-pointer pr-2">
+                  ${state.data.projects.map(p => `<option value="${p.id}" ${p.id === project.id ? 'selected' : ''} class="text-slate-900">${escapeHtml(p.title)}</option>`).join('')}
+                </select>
+                <p class="text-xs text-slate-500 mt-0.5">${getLangShort(project.sourceLang)} ↔ ${getLangShort(project.targetLang)} • ${project.sections.length} Abschnitte</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="pv-learn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-glow"><i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Lernen</button>
+              <button id="pv-share" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 text-xs font-bold flex items-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i> Teilen</button>
+              <button id="pv-edit" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" title="Bearbeiten"><i data-lucide="settings-2" class="w-4 h-4"></i></button>
+              <button id="pv-del" class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600" title="Löschen"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+
+          <div class="flex gap-2 overflow-x-auto pb-1">
+            ${tabs.map(t => `
+              <button data-ptab="${t.id}" class="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${
+                state.projectTab === t.id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+              }"><i data-lucide="${t.icon}" class="w-4 h-4"></i><span>${t.label}</span></button>
+            `).join('')}
+          </div>
+
+          <div id="pv-tab-content"></div>
+        </div>
+      `;
+
+      document.getElementById('pv-switcher').onchange = (e) => { state.activeProjectId = e.target.value; renderApp(); };
+      document.getElementById('pv-learn').onclick = () => { state.view = 'learn'; renderApp(); };
+      document.getElementById('pv-share').onclick = () => shareProject(project);
+      document.getElementById('pv-edit').onclick = () => openProjectModal(project);
+      document.getElementById('pv-del').onclick = () => {
+        openModal(`
+          <div class="p-6">
+            <h3 class="font-display font-bold text-lg mb-2">Projekt wirklich löschen?</h3>
+            <p class="text-sm text-slate-500 mb-5">Alle ${project.cards.length} Vokabeln in „${escapeHtml(project.title)}“ werden dauerhaft entfernt.</p>
+            <div class="flex justify-end gap-2">
+              <button id="del-c" class="px-4 py-2 rounded-xl text-sm font-semibold">Abbrechen</button>
+              <button id="del-ok" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold">Löschen</button>
+            </div>
+          </div>
+        `);
+        document.getElementById('del-c').onclick = closeModal;
+        document.getElementById('del-ok').onclick = () => {
+          state.data.projects = state.data.projects.filter(p => p.id !== project.id);
+          state.activeProjectId = state.data.projects[0]?.id || null;
+          saveData(); closeModal(); renderApp(); showToast('Projekt gelöscht.', 'info');
+        };
+      };
+      document.querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { state.projectTab = b.dataset.ptab; renderProjectView(); lucide.createIcons(); });
+
+      if (state.projectTab === 'vocab') renderVocabTab(project);
+      else if (state.projectTab === 'import') renderImportTab(project);
+      else renderPromptTab(project);
+    }
+
+    function renderVocabTab(project) {
+      const container = document.getElementById('pv-tab-content');
+      const filtered = project.cards.filter(c => {
+        const q = state.vocabSearch.toLowerCase();
+        const matchSearch = !q || c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q) || (c.example || '').toLowerCase().includes(q);
+        const matchSec = state.vocabSectionFilter === 'all' || c.sectionId === state.vocabSectionFilter;
+        const matchBox = state.vocabBoxFilter === 'all' || String(c.box) === state.vocabBoxFilter;
+        return matchSearch && matchSec && matchBox;
+      });
+
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-vsec="all" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${state.vocabSectionFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'}">Alle Abschnitte</button>
+            ${project.sections.map(s => `<button data-vsec="${s.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${state.vocabSectionFilter === s.id ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'}">${escapeHtml(s.name)}</button>`).join('')}
+            <button id="btn-add-sec" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 hover:text-indigo-600 flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Abschnitt</button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="vocab-search" type="text" value="${escapeHtml(state.vocabSearch)}" placeholder="Vokabeln durchsuchen…" class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <select id="vocab-box-filter" class="px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm">
+              <option value="all" ${state.vocabBoxFilter === 'all' ? 'selected' : ''}>Alle Boxen</option>
+              ${[1,2,3,4,5].map(b => `<option value="${b}" ${state.vocabBoxFilter === String(b) ? 'selected' : ''}>Box ${b} (${BOX_CONFIG[b].label})</option>`).join('')}
+            </select>
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center">
+              <p class="text-slate-500 text-sm mb-3">Keine Vokabeln gefunden.</p>
+              <button id="goto-imp" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Vokabeln hinzufügen</button>
+            </div>
+          ` : `
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-soft divide-y divide-slate-100 dark:divide-slate-800/80">
+              ${filtered.map(c => {
+                const sec = project.sections.find(s => s.id === c.sectionId);
+                const bCfg = BOX_CONFIG[c.box || 1];
+                return `
+                  <div class="p-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <button data-speak="${escapeHtml(c.front)}" data-lang="${project.sourceLang}" class="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 shrink-0"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></button>
+                        <span class="font-bold">${escapeHtml(c.front)}</span>
+                        <span class="text-slate-300 dark:text-slate-600">→</span>
+                        <span class="font-medium text-indigo-700 dark:text-indigo-300">${escapeHtml(c.back)}</span>
+                      </div>
+                      ${c.example ? `<p class="text-xs text-slate-500 mt-1 italic">„${escapeHtml(c.example)}“</p>` : ''}
+                      ${c.mnemonic ? `<p class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">💡 ${escapeHtml(c.mnemonic)}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      ${sec ? `<span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500">${escapeHtml(sec.name)}</span>` : ''}
+                      <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg ${bCfg.light}">Box ${c.box || 1}</span>
+                      <button data-fav-card="${c.id}" class="p-1.5 rounded-lg ${c.fav ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}"><i data-lucide="star" class="w-3.5 h-3.5 ${c.fav ? 'fill-current' : ''}"></i></button>
+                      <button data-edit-card="${c.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                      <button data-del-card="${c.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+
+      document.getElementById('vocab-search').oninput = (e) => { state.vocabSearch = e.target.value; renderVocabTab(project); const i = document.getElementById('vocab-search'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); lucide.createIcons(); };
+      document.getElementById('vocab-box-filter').onchange = (e) => { state.vocabBoxFilter = e.target.value; renderVocabTab(project); lucide.createIcons(); };
+      document.querySelectorAll('[data-vsec]').forEach(b => b.onclick = () => { state.vocabSectionFilter = b.dataset.vsec; renderVocabTab(project); lucide.createIcons(); });
+      document.getElementById('goto-imp')?.addEventListener('click', () => { state.projectTab = 'import'; renderProjectView(); lucide.createIcons(); });
+      document.getElementById('btn-add-sec').onclick = () => {
+        openModal(`
+          <div class="p-6">
+            <h3 class="font-display font-bold text-lg mb-3">Neuen Abschnitt erstellen</h3>
+            <input id="ns-name" type="text" placeholder="z. B. Kapitel 3" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm mb-4" />
+            <div class="flex justify-end gap-2">
+              <button id="ns-c" class="px-4 py-2 rounded-xl text-sm font-semibold">Abbrechen</button>
+              <button id="ns-s" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Erstellen</button>
+            </div>
+          </div>
+        `);
+        document.getElementById('ns-c').onclick = closeModal;
+        document.getElementById('ns-s').onclick = () => {
+          const n = document.getElementById('ns-name').value.trim();
+          if (!n) return;
+          project.sections.push({ id: uid('sec'), name: n });
+          saveData(); closeModal(); renderProjectView(); lucide.createIcons();
+        };
+      };
+      document.querySelectorAll('[data-speak]').forEach(b => b.onclick = () => speakText(b.dataset.speak, b.dataset.lang));
+      document.querySelectorAll('[data-fav-card]').forEach(b => b.onclick = () => {
+        const c = project.cards.find(x => x.id === b.dataset.favCard);
+        if (c) { c.fav = !c.fav; saveData(); renderVocabTab(project); lucide.createIcons(); }
+      });
+      document.querySelectorAll('[data-del-card]').forEach(b => b.onclick = () => {
+        project.cards = project.cards.filter(c => c.id !== b.dataset.delCard);
+        saveData(); renderProjectView(); lucide.createIcons();
+      });
+      document.querySelectorAll('[data-edit-card]').forEach(b => b.onclick = () => {
+        const c = project.cards.find(x => x.id === b.dataset.editCard);
+        if (!c) return;
+        openModal(`
+          <div class="p-6 space-y-3">
+            <h3 class="font-display font-bold text-lg">Vokabel bearbeiten</h3>
+            <input id="ec-f" value="${escapeHtml(c.front)}" placeholder="Begriff" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <input id="ec-b" value="${escapeHtml(c.back)}" placeholder="Übersetzung" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <input id="ec-e" value="${escapeHtml(c.example || '')}" placeholder="Beispielsatz" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <input id="ec-m" value="${escapeHtml(c.mnemonic || '')}" placeholder="Eselsbrücke" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <select id="ec-s" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+              ${project.sections.map(s => `<option value="${s.id}" ${s.id === c.sectionId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+            </select>
+            <div class="flex justify-end gap-2 pt-2">
+              <button id="ec-c" class="px-4 py-2 rounded-xl text-sm font-semibold">Abbrechen</button>
+              <button id="ec-ok" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Speichern</button>
+            </div>
+          </div>
+        `);
+        document.getElementById('ec-c').onclick = closeModal;
+        document.getElementById('ec-ok').onclick = () => {
+          c.front = document.getElementById('ec-f').value.trim();
+          c.back = document.getElementById('ec-b').value.trim();
+          c.example = document.getElementById('ec-e').value.trim();
+          c.mnemonic = document.getElementById('ec-m').value.trim();
+          c.sectionId = document.getElementById('ec-s').value;
+          saveData(); closeModal(); renderProjectView(); lucide.createIcons();
+        };
+      });
+    }
+
+    function parseImportLines(text, project) {
+      const existing = new Set(project.cards.map(c => c.front.trim().toLowerCase()));
+      return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+        let sep = ';';
+        if (line.includes(';')) sep = ';';
+        else if (line.includes('|')) sep = '|';
+        else if (line.includes('\t')) sep = '\t';
+        const p = line.split(sep).map(x => x.trim());
+        const front = p[0] || '', back = p[1] || '', example = p[2] || '', mnemonic = p[3] || '';
+        const valid = front.length > 0 && back.length > 0;
+        return { front, back, example, mnemonic, valid, isDup: valid && existing.has(front.toLowerCase()) };
+      });
+    }
+
+    function renderImportTab(project) {
+      const container = document.getElementById('pv-tab-content');
+      if (!state.importSectionId && project.sections.length > 0) state.importSectionId = project.sections[0].id;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-soft space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-base">Massen-Import (Text / CSV)</h3>
+                <p class="text-xs text-slate-500">Einfach aus dem KI-Foto-Prompt einfügen oder Datei laden.</p>
+              </div>
+              <label class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+                <i data-lucide="file-up" class="w-4 h-4 text-indigo-500"></i> .txt / .csv
+                <input id="imp-file" type="file" accept=".txt,.csv" class="hidden" />
+              </label>
+            </div>
+            <div class="rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 p-3.5 text-xs">
+              <span class="font-bold text-indigo-700 dark:text-indigo-300">Format</span> (Trennzeichen <code>;</code>, <code>|</code> oder Tab):
+              <code class="block mt-1 p-2 rounded-xl bg-white dark:bg-slate-900 font-mono text-[11px]">Begriff ; Übersetzung ; Beispielsatz ; Eselsbrücke</code>
+            </div>
+            <textarea id="imp-ta" rows="7" placeholder="to accomplish ; erreichen ; She accomplished her goal. ; Kompliment für das Erreichte!" class="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(state.importText)}</textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <select id="imp-sec" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                ${project.sections.map(s => `<option value="${s.id}" ${s.id === state.importSectionId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                <option value="__new__" ${state.importSectionId === '__new__' ? 'selected' : ''}>+ Neuen Abschnitt anlegen…</option>
+              </select>
+              <input id="imp-new-sec" type="text" value="${escapeHtml(state.importNewSectionName)}" placeholder="Name des neuen Abschnitts" class="${state.importSectionId === '__new__' ? '' : 'hidden'} px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            </div>
+            <div id="imp-preview"></div>
+            <div class="flex justify-end">
+              <button id="imp-go" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-glow flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4"></i> Importieren</button>
+            </div>
+          </div>
+
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-soft h-fit space-y-3">
+            <h3 class="font-display font-bold text-base">Einzelne Vokabel</h3>
+            <input id="sq-f" placeholder="Begriff (${getLangShort(project.sourceLang)})" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <input id="sq-b" placeholder="Übersetzung (${getLangShort(project.targetLang)})" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <input id="sq-e" placeholder="Beispielsatz (optional)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <input id="sq-m" placeholder="Eselsbrücke (optional)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <button id="sq-add" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">Hinzufügen</button>
+          </div>
+        </div>
+      `;
+
+      const updatePrev = () => {
+        const parsed = parseImportLines(state.importText, project);
+        const prev = document.getElementById('imp-preview');
+        if (!parsed.length) { prev.innerHTML = ''; return; }
+        prev.innerHTML = `
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden text-xs">
+            <div class="px-3.5 py-2 bg-slate-50 dark:bg-slate-800/70 font-semibold flex gap-3">
+              <span class="text-emerald-600">✓ ${parsed.filter(x => x.valid).length} gültig</span>
+              <span class="text-rose-600">${parsed.filter(x => !x.valid).length > 0 ? `✕ ${parsed.filter(x => !x.valid).length} fehlerhaft` : ''}</span>
+            </div>
+            <div class="max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+              ${parsed.slice(0, 25).map(r => `<div class="px-3.5 py-2 flex justify-between ${!r.valid ? 'bg-rose-50/70 dark:bg-rose-950/30' : ''}"><span class="truncate"><b>${escapeHtml(r.front || '—')}</b> → ${escapeHtml(r.back || 'Fehlt')}</span><span class="${r.valid ? 'text-emerald-600' : 'text-rose-600'} font-bold">${r.valid ? (r.isDup ? 'Duplikat' : 'OK') : 'Fehler'}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
+      };
+      updatePrev();
+
+      document.getElementById('imp-ta').oninput = (e) => { state.importText = e.target.value; updatePrev(); };
+      document.getElementById('imp-file').onchange = (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader(); r.onload = () => { state.importText = r.result; document.getElementById('imp-ta').value = state.importText; updatePrev(); }; r.readAsText(f);
+      };
+      document.getElementById('imp-sec').onchange = (e) => { state.importSectionId = e.target.value; document.getElementById('imp-new-sec').classList.toggle('hidden', state.importSectionId !== '__new__'); };
+      document.getElementById('imp-new-sec').oninput = (e) => { state.importNewSectionName = e.target.value; };
+      document.getElementById('imp-go').onclick = () => {
+        const valid = parseImportLines(state.importText, project).filter(r => r.valid);
+        if (!valid.length) return showToast('Keine gültigen Vokabeln erkannt.', 'warning');
+        let secId = state.importSectionId;
+        if (secId === '__new__') {
+          const ns = { id: uid('sec'), name: state.importNewSectionName.trim() || `Abschnitt ${project.sections.length + 1}` };
+          project.sections.push(ns); secId = ns.id; state.importSectionId = secId; state.importNewSectionName = '';
+        }
+        const now = Date.now();
+        valid.forEach(r => project.cards.push({ id: uid('c'), sectionId: secId, front: r.front, back: r.back, example: r.example, mnemonic: r.mnemonic, box: 1, nextReview: now, wrongCount: 0, rightCount: 0, fav: false }));
+        state.importText = '';
+        saveData(); Sound.play('levelup'); showToast(`${valid.length} Vokabeln importiert!`, 'success');
+        state.projectTab = 'vocab'; renderProjectView(); lucide.createIcons();
+      };
+      document.getElementById('sq-add').onclick = () => {
+        const f = document.getElementById('sq-f').value.trim(), b = document.getElementById('sq-b').value.trim();
+        if (!f || !b) return showToast('Begriff und Übersetzung ausfüllen.', 'warning');
+        project.cards.unshift({ id: uid('c'), sectionId: project.sections[0]?.id || '', front: f, back: b, example: document.getElementById('sq-e').value.trim(), mnemonic: document.getElementById('sq-m').value.trim(), box: 1, nextReview: Date.now(), wrongCount: 0, rightCount: 0, fav: false });
+        saveData(); Sound.play('correct'); showToast('Vokabel hinzugefügt!', 'success');
+        ['sq-f', 'sq-b', 'sq-e', 'sq-m'].forEach(id => document.getElementById(id).value = '');
+      };
+    }
+
+    function renderPromptTab(project) {
+      const container = document.getElementById('pv-tab-content');
+      const src = getLangShort(project.sourceLang), tgt = getLangShort(project.targetLang);
+      const o = state.promptOpts;
+      const cols = [`Begriff (${src})`, `Übersetzung (${tgt})`];
+      if (o.examples) cols.push(`Kurzer Beispielsatz auf ${src}`);
+      if (o.mnemonics) cols.push('Kreative Eselsbrücke auf Deutsch');
+
+      const promptText = `Analysiere das hochgeladene Foto meiner Vokabelliste / Buchseite und extrahiere ALLE Vokabeln exakt für meine Lern-App VocaFlow.
+
+FORMAT-REGELN:
+- Genau eine Vokabel pro Zeile.
+- Trennzeichen exakt: " ; "
+- Spalten: ${cols.join(' ; ')}
+- Keine Nummerierungen, keine Kopfzeile.
+${o.articles ? `- Übernimm bei Nomen unbedingt die Artikel (z. B. der/die/das, el/la, le/la).` : ''}
+${o.examples ? `- Ergänze für jede Vokabel einen kurzen, natürlichen Beispielsatz auf ${src}.` : ''}
+${o.mnemonics ? `- Ergänze für jede Vokabel eine prägnante Eselsbrücke auf Deutsch.` : ''}
+${o.codeblockOnly ? `- Gib AUSSCHLIESSLICH einen einzigen reinen Codeblock ohne Erklärtext davor oder danach aus.` : ''}`;
+
+      container.innerHTML = `
+        <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-soft space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-lg">KI-Foto-Prompt Generator</h3>
+              <p class="text-xs text-slate-500">Kopieren → Mit Foto in Gemini/ChatGPT/Claude einfügen → Ergebnis im Import-Tab einfügen.</p>
+            </div>
+            <button id="btn-cp-prompt" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-sm font-bold shadow-glow flex items-center gap-2 shrink-0"><i data-lucide="copy" class="w-4 h-4"></i> Prompt kopieren</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <label class="flex items-center gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-xs font-semibold cursor-pointer"><input id="po-ex" type="checkbox" ${o.examples ? 'checked' : ''} class="accent-indigo-600" /> Beispielsätze</label>
+            <label class="flex items-center gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-xs font-semibold cursor-pointer"><input id="po-mn" type="checkbox" ${o.mnemonics ? 'checked' : ''} class="accent-indigo-600" /> Eselsbrücken</label>
+            <label class="flex items-center gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-xs font-semibold cursor-pointer"><input id="po-ar" type="checkbox" ${o.articles ? 'checked' : ''} class="accent-indigo-600" /> Artikel mitnehmen</label>
+            <label class="flex items-center gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-xs font-semibold cursor-pointer"><input id="po-cb" type="checkbox" ${o.codeblockOnly ? 'checked' : ''} class="accent-indigo-600" /> Nur Codeblock</label>
+          </div>
+          <pre class="p-4 sm:p-5 rounded-2xl bg-slate-900 text-slate-100 text-xs sm:text-sm font-mono whitespace-pre-wrap leading-relaxed">${escapeHtml(promptText)}</pre>
+        </div>
+      `;
+
+      document.getElementById('po-ex').onchange = (e) => { o.examples = e.target.checked; renderPromptTab(project); lucide.createIcons(); };
+      document.getElementById('po-mn').onchange = (e) => { o.mnemonics = e.target.checked; renderPromptTab(project); lucide.createIcons(); };
+      document.getElementById('po-ar').onchange = (e) => { o.articles = e.target.checked; renderPromptTab(project); lucide.createIcons(); };
+      document.getElementById('po-cb').onchange = (e) => { o.codeblockOnly = e.target.checked; renderPromptTab(project); lucide.createIcons(); };
+      document.getElementById('btn-cp-prompt').onclick = () => copyToClipboard(promptText, 'KI-Foto-Prompt kopiert!');
+    }
+
+    // =========================================================================
+    // 14. VIEW: LEARN HUB & ALL 6 PSYCHOLOGICAL MODES
+    // =========================================================================
+    function renderLearnView() {
+      const project = getActiveProject();
+      const main = document.getElementById('main-view');
+      if (!project || project.cards.length === 0) {
+        main.innerHTML = `<div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 text-center"><h3 class="font-display font-bold text-xl mb-3">Keine Vokabeln zum Lernen</h3><button id="lv-go" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Vokabeln hinzufügen</button></div>`;
+        document.getElementById('lv-go').onclick = () => { state.view = 'project'; state.projectTab = 'import'; renderApp(); };
+        return;
+      }
+
+      const modes = [
+        { id: 'leitner', label: 'Leitner 5-Boxen', icon: 'layers' },
+        { id: 'turbo', label: 'Turbo-Flow', icon: 'zap' },
+        { id: 'flashcards', label: '3D-Karteikarten', icon: 'flip-horizontal' },
+        { id: 'typing', label: 'Tippen', icon: 'keyboard' },
+        { id: 'match', label: 'Paare-Sprint', icon: 'timer' },
+        { id: 'blitz', label: '60s Blitz-Quiz', icon: 'flame' },
+        { id: 'exam', label: 'Prüfung', icon: 'clipboard-check' },
+      ];
+
+      main.innerHTML = `
+        <div class="space-y-5 animate-pop">
+          <div class="flex gap-2 overflow-x-auto pb-1">
+            ${modes.map(m => `
+              <button data-lmode="${m.id}" class="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all ${
+                state.learnMode === m.id ? 'bg-indigo-600 text-white shadow-glow' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+              }"><i data-lucide="${m.icon}" class="w-4 h-4"></i><span>${m.label}</span></button>
+            `).join('')}
+          </div>
+
+          <!-- Global Learn Controls -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-soft">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="ls-proj" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">
+                ${state.data.projects.map(p => `<option value="${p.id}" ${p.id === project.id ? 'selected' : ''}>${p.emoji} ${escapeHtml(p.title)}</option>`).join('')}
+              </select>
+              <select id="ls-filt" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">
+                <option value="all" ${state.learnSettings.sectionFilter === 'all' ? 'selected' : ''}>Alle (${project.cards.length})</option>
+                <option value="due" ${state.learnSettings.sectionFilter === 'due' ? 'selected' : ''}>Fällig (${getFilteredCards(project, 'due').length})</option>
+                <option value="problem" ${state.learnSettings.sectionFilter === 'problem' ? 'selected' : ''}>Schwierige (${getFilteredCards(project, 'problem').length})</option>
+                <option value="fav" ${state.learnSettings.sectionFilter === 'fav' ? 'selected' : ''}>Favoriten ★ (${getFilteredCards(project, 'fav').length})</option>
+                ${project.sections.map(s => `<option value="${s.id}" ${state.learnSettings.sectionFilter === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+              <button data-ldir="front-to-back" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${state.learnSettings.direction === 'front-to-back' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500'}">${getLangShort(project.sourceLang)} → ${getLangShort(project.targetLang)}</button>
+              <button data-ldir="back-to-front" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${state.learnSettings.direction === 'back-to-front' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500'}">${getLangShort(project.targetLang)} → ${getLangShort(project.sourceLang)}</button>
+              <button data-ldir="mixed" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${state.learnSettings.direction === 'mixed' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500'}">Gemischt</button>
+            </div>
+          </div>
+
+          <div id="learn-stage"></div>
+        </div>
+      `;
+
+      document.querySelectorAll('[data-lmode]').forEach(b => b.onclick = () => { clearTimers(); state.learnMode = b.dataset.lmode; state.session = null; renderLearnView(); lucide.createIcons(); });
+      document.getElementById('ls-proj').onchange = (e) => { clearTimers(); state.activeProjectId = e.target.value; state.learnSettings.sectionFilter = 'all'; state.session = null; renderLearnView(); lucide.createIcons(); };
+      document.getElementById('ls-filt').onchange = (e) => { clearTimers(); state.learnSettings.sectionFilter = e.target.value; state.session = null; renderLearnView(); lucide.createIcons(); };
+      document.querySelectorAll('[data-ldir]').forEach(b => b.onclick = () => { clearTimers(); state.learnSettings.direction = b.dataset.ldir; state.session = null; renderLearnView(); lucide.createIcons(); });
+
+      if (state.learnMode === 'leitner') renderLeitnerMode(project);
+      else if (state.learnMode === 'turbo') renderTurboMode(project);
+      else if (state.learnMode === 'flashcards') renderFlashcardsMode(project);
+      else if (state.learnMode === 'typing') renderTypingMode(project);
+      else if (state.learnMode === 'match') renderMatchMode(project);
+      else if (state.learnMode === 'blitz') renderBlitzMode(project);
+      else renderExamMode(project);
+    }
+
+    // 1) LEITNER 5-BOXEN
+    function renderLeitnerMode(project) {
+      const stage = document.getElementById('learn-stage');
+      const cards = getFilteredCards(project);
+      const counts = [1,2,3,4,5].map(b => project.cards.filter(c => (c.box || 1) === b).length);
+      const total = project.cards.length || 1;
+
+      if (!state.session || state.session.type !== 'leitner') {
+        const due = cards.filter(c => (c.nextReview || 0) <= Date.now());
+        const queue = due.length > 0 ? shuffle(due) : shuffle(cards);
+        stage.innerHTML = `
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-soft">
+            <div class="flex items-center justify-between mb-4">
+              <div><h3 class="font-display font-bold text-lg">5-Boxen Spaced Repetition</h3><p class="text-xs text-slate-500">Tastatur: Leertaste = Aufdecken, 1–4 = Bewerten</p></div>
+              <span class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">${due.length} fällig</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5">
+              ${[1,2,3,4,5].map((b, i) => `
+                <div class="rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-center">
+                  <div class="w-2.5 h-2.5 rounded-full ${BOX_CONFIG[b].color} mx-auto mb-1.5"></div>
+                  <div class="font-display font-extrabold text-2xl">${counts[i]}</div>
+                  <div class="text-xs font-bold">Box ${b}</div>
+                  <div class="text-[10px] text-slate-400">${BOX_CONFIG[b].label}</div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex mb-6">
+              ${[1,2,3,4,5].map((b, i) => `<div class="${BOX_CONFIG[b].color} h-full" style="width: ${(counts[i]/total)*100}%"></div>`).join('')}
+            </div>
+            <div class="flex justify-center">
+              <button id="lt-start" class="px-7 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-glow flex items-center gap-2"><i data-lucide="play" class="w-4 h-4 fill-current"></i> ${due.length > 0 ? `Fällige starten (${due.length})` : `Alle üben (${queue.length})`}</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('lt-start').onclick = () => {
+          if (!queue.length) return showToast('Keine Karten im Filter.', 'warning');
+          state.session = { type: 'leitner', queue, index: 0, revealed: false, done: 0 };
+          renderLeitnerMode(project); lucide.createIcons();
+        };
+        return;
+      }
+
+      const sess = state.session;
+      if (sess.index >= sess.queue.length) {
+        Sound.play('levelup'); fireConfetti();
+        stage.innerHTML = `<div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center shadow-soft animate-pop"><h3 class="font-display font-extrabold text-2xl mb-2">Session gemeistert! 🎉</h3><p class="text-sm text-slate-500 mb-6">${sess.done} Vokabeln erfolgreich wiederholt.</p><button id="lt-back" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Zur Boxen-Übersicht</button></div>`;
+        document.getElementById('lt-back').onclick = () => { state.session = null; renderLeitnerMode(project); lucide.createIcons(); };
+        return;
+      }
+
+      const card = sess.queue[sess.index], qa = getCardPromptAnswer(card, project);
+      stage.innerHTML = `
+        <div class="max-w-2xl mx-auto space-y-4">
+          <div class="flex justify-between text-xs font-semibold text-slate-500"><span>Karte ${sess.index + 1} / ${sess.queue.length}</span><span class="px-2.5 py-0.5 rounded-lg ${BOX_CONFIG[card.box || 1].light}">Box ${card.box || 1}</span></div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-indigo-600 rounded-full transition-all" style="width: ${Math.round((sess.index/sess.queue.length)*100)}%"></div></div>
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 sm:p-10 shadow-soft text-center min-h-[280px] flex flex-col justify-between">
+            <div class="flex justify-between"><span class="text-[11px] font-bold uppercase text-slate-400">${qa.dirLabel}</span><button id="lt-spk" class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600"><i data-lucide="volume-2" class="w-4 h-4"></i></button></div>
+            <div class="my-6">
+              <h2 class="font-display font-extrabold text-3xl sm:text-4xl mb-3">${escapeHtml(qa.prompt)}</h2>
+              ${sess.revealed ? `<div class="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 animate-pop"><p class="font-display font-bold text-2xl text-indigo-600 dark:text-indigo-400 mb-2">${escapeHtml(qa.answer)}</p>${card.example ? `<p class="text-sm text-slate-500 italic">„${escapeHtml(card.example)}“</p>` : ''}${card.mnemonic ? `<p class="text-xs text-amber-600 mt-2">💡 ${escapeHtml(card.mnemonic)}</p>` : ''}</div>` : `<p class="text-xs text-slate-400 mt-4">Leertaste oder Button zum Aufdecken</p>`}
+            </div>
+            ${!sess.revealed ? `<button id="lt-rev" class="w-full py-3.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-sm">Lösung zeigen</button>` : `
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button data-rate="again" class="py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 font-bold text-xs">1: Nochmal<span class="block text-[10px] font-normal">→ Box 1</span></button>
+                <button data-rate="hard" class="py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 font-bold text-xs">2: Schwer<span class="block text-[10px] font-normal">Bleibt</span></button>
+                <button data-rate="good" class="py-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 font-bold text-xs">3: Gut<span class="block text-[10px] font-normal">+1 Box</span></button>
+                <button data-rate="easy" class="py-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 font-bold text-xs">4: Leicht<span class="block text-[10px] font-normal">+2 Boxen</span></button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+      document.getElementById('lt-spk').onclick = () => speakText(qa.prompt, qa.promptLang);
+      document.getElementById('lt-rev')?.addEventListener('click', () => { Sound.play('flip'); sess.revealed = true; renderLeitnerMode(project); lucide.createIcons(); });
+      document.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => {
+        const r = b.dataset.rate;
+        Sound.play(r === 'again' ? 'wrong' : 'correct');
+        updateCardSRS(project, card, r);
+        if (r === 'again') sess.queue.push(card);
+        sess.index++; sess.done++; sess.revealed = false;
+        renderLeitnerMode(project); lucide.createIcons();
+      });
+    }
+
+    // 2) TURBO-FLOW (5er-Chunking)
+    function renderTurboMode(project) {
+      const stage = document.getElementById('learn-stage');
+      const cards = getFilteredCards(project);
+      if (!cards.length) { stage.innerHTML = `<div class="p-8 text-center text-slate-500">Keine Karten im Filter.</div>`; return; }
+
+      if (!state.session || state.session.type !== 'turbo') {
+        const sh = shuffle(cards), chunks = [];
+        for (let i = 0; i < sh.length; i += 5) chunks.push(sh.slice(i, i + 5));
+        state.session = { type: 'turbo', chunks, chunkIdx: 0, stages: chunks[0].map(c => ({ card: c, step: 0 })), ptr: 0 };
+      }
+
+      const sess = state.session;
+      const active = sess.stages.filter(s => s.step < 3);
+      if (!active.length) {
+        Sound.play('levelup'); fireConfetti();
+        const hasNext = sess.chunkIdx + 1 < sess.chunks.length;
+        stage.innerHTML = `<div class="max-w-lg mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center shadow-soft animate-pop"><h3 class="font-display font-extrabold text-2xl mb-2">5er-Block ${sess.chunkIdx + 1} sitzt! ⚡</h3><p class="text-sm text-slate-500 mb-6">Alle ${sess.stages.length} Vokabeln sind im Gedächtnis verankert.</p><button id="tb-next" class="px-6 py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm shadow-glow">${hasNext ? 'Nächster 5er-Block' : 'Neu starten'}</button></div>`;
+        document.getElementById('tb-next').onclick = () => {
+          if (hasNext) { sess.chunkIdx++; sess.stages = sess.chunks[sess.chunkIdx].map(c => ({ card: c, step: 0 })); sess.ptr = 0; }
+          else state.session = null;
+          renderTurboMode(project); lucide.createIcons();
+        };
+        return;
+      }
+
+      const item = active[sess.ptr % active.length], card = item.card, qa = getCardPromptAnswer(card, project);
+      const pct = Math.round((sess.stages.reduce((a, s) => a + s.step, 0) / (sess.stages.length * 3)) * 100);
+      const phaseLabels = ['Phase 1/3: Aktiv kennenlernen', 'Phase 2/3: Blitz Multiple-Choice', 'Phase 3/3: Aktiv eintippen'];
+
+      let mcOpts = [];
+      if (item.step === 1) {
+        const dist = shuffle(project.cards.filter(c => c.id !== card.id)).slice(0, 3).map(c => getCardPromptAnswer(c, project, 'front-to-back').answer);
+        mcOpts = shuffle([qa.answer, ...dist]);
+      }
+
+      stage.innerHTML = `
+        <div class="max-w-2xl mx-auto space-y-4">
+          <div class="flex justify-between text-xs font-semibold text-slate-500"><span>Block ${sess.chunkIdx + 1} / ${sess.chunks.length}</span><span class="text-indigo-600 font-bold">${phaseLabels[item.step]}</span></div>
+          <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all" style="width: ${pct}%"></div></div>
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 shadow-soft">
+            <div class="flex justify-between mb-4"><span class="text-[11px] font-bold uppercase text-slate-400">${qa.dirLabel}</span><button id="tb-spk" class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600"><i data-lucide="volume-2" class="w-4 h-4"></i></button></div>
+            <h2 class="font-display font-extrabold text-3xl text-center mb-6">${escapeHtml(qa.prompt)}</h2>
+            ${item.step === 0 ? `
+              <div class="text-center space-y-4">
+                <p class="font-display font-bold text-2xl text-indigo-600 dark:text-indigo-400">${escapeHtml(qa.answer)}</p>
+                ${card.example ? `<p class="text-sm text-slate-500 italic">„${escapeHtml(card.example)}“</p>` : ''}
+                ${card.mnemonic ? `<p class="text-xs text-amber-600">💡 ${escapeHtml(card.mnemonic)}</p>` : ''}
+                <button id="tb-gotit" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-sm mt-4">Gemerkt! Weiter →</button>
+              </div>
+            ` : item.step === 1 ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${mcOpts.map(o => `<button data-tbmc="${escapeHtml(o)}" class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-indigo-500 font-semibold text-sm text-left">${escapeHtml(o)}</button>`).join('')}
+              </div>
+            ` : `
+              <form id="tb-tf" class="space-y-3">
+                <input id="tb-ti" type="text" autocomplete="off" autofocus placeholder="Übersetzung eintippen…" class="w-full px-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base" />
+                <button type="submit" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm">Prüfen</button>
+              </form>
+            `}
+          </div>
+        </div>
+      `;
+      document.getElementById('tb-spk').onclick = () => speakText(qa.prompt, qa.promptLang);
+      if (item.step === 0) {
+        document.getElementById('tb-gotit').onclick = () => { Sound.play('flip'); item.step++; sess.ptr++; renderTurboMode(project); lucide.createIcons(); };
+      } else if (item.step === 1) {
+        document.querySelectorAll('[data-tbmc]').forEach(b => b.onclick = () => {
+          if (b.dataset.tbmc === qa.answer) { Sound.play('correct'); item.step++; recordStudyActivity(6); }
+          else { Sound.play('wrong'); showToast(`Richtig: ${qa.answer}`, 'error'); }
+          sess.ptr++; renderTurboMode(project); lucide.createIcons();
+        });
+      } else {
+        document.getElementById('tb-ti')?.focus();
+        document.getElementById('tb-tf').onsubmit = (e) => {
+          e.preventDefault();
+          const res = evaluateTyping(document.getElementById('tb-ti').value, qa.answer, false);
+          if (res.status === 'exact' || res.status === 'typo') { Sound.play('correct'); item.step++; updateCardSRS(project, card, 'good'); }
+          else { Sound.play('wrong'); showToast(`Lösung: ${qa.answer}`, 'error'); }
+          sess.ptr++; renderTurboMode(project); lucide.createIcons();
+        };
+      }
+    }
+
+    // 3) 3D-KARTEIKARTEN
+    function renderFlashcardsMode(project) {
+      const stage = document.getElementById('learn-stage');
+      let cards = getFilteredCards(project);
+      if (state.learnSettings.fcHardOnly) cards = cards.filter(c => (c.box || 1) <= 2 || (c.wrongCount || 0) >= 1);
+      if (!cards.length) { stage.innerHTML = `<div class="p-8 text-center text-slate-500">Keine Karten im Filter.</div>`; return; }
+
+      if (!state.session || state.session.type !== 'flashcards') {
+        state.session = { type: 'flashcards', cards: [...cards], index: 0, flipped: false, showHint: false };
+      }
+      const sess = state.session;
+      const card = sess.cards[sess.index % sess.cards.length], qa = getCardPromptAnswer(card, project);
+
+      stage.innerHTML = `
+        <div class="max-w-xl mx-auto space-y-4">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Karte ${(sess.index % sess.cards.length) + 1} / ${sess.cards.length}</span>
+            <div class="flex items-center gap-3">
+              <label class="flex items-center gap-1 cursor-pointer"><input id="fc-hard" type="checkbox" ${state.learnSettings.fcHardOnly ? 'checked' : ''} class="accent-indigo-600" /> Nur schwierige</label>
+              <button id="fc-shuf" class="flex items-center gap-1 hover:text-indigo-600"><i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Mischen</button>
+            </div>
+          </div>
+          <div id="fc-wrap" class="perspective-1000 cursor-pointer select-none">
+            <div id="fc-inner" class="relative w-full min-h-[300px] transform-style-3d ${sess.flipped ? 'rotate-y-180' : ''}">
+              <div class="absolute inset-0 backface-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 shadow-soft flex flex-col justify-between">
+                <div class="flex justify-between items-center">
+                  <span class="text-[11px] font-bold uppercase text-slate-400">${qa.dirLabel}</span>
+                  <div class="flex gap-1.5">
+                    <button id="fc-fav" class="p-2 rounded-xl ${card.fav ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/40' : 'text-slate-400 bg-slate-100 dark:bg-slate-800'}"><i data-lucide="star" class="w-4 h-4 ${card.fav ? 'fill-current' : ''}"></i></button>
+                    <button id="fc-spkf" class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600"><i data-lucide="volume-2" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+                <div class="text-center my-auto">
+                  <h2 class="font-display font-extrabold text-3xl sm:text-4xl">${escapeHtml(qa.prompt)}</h2>
+                  ${sess.showHint && card.mnemonic ? `<p class="text-xs text-amber-600 mt-4 animate-pop">💡 ${escapeHtml(card.mnemonic)}</p>` : ''}
+                </div>
+                <div class="flex justify-between text-[11px] text-slate-400">
+                  <span>Leertaste: Drehen • S: Vorlesen</span>
+                  ${card.mnemonic ? `<button id="fc-hint" class="text-amber-600 font-bold">Hinweis</button>` : '<span></span>'}
+                </div>
+              </div>
+              <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-700 text-white p-8 shadow-glow flex flex-col justify-between">
+                <div class="flex justify-between"><span class="text-[11px] font-bold uppercase text-indigo-200">Lösung</span><button id="fc-spkb" class="p-2 rounded-xl bg-white/15 text-white"><i data-lucide="volume-2" class="w-4 h-4"></i></button></div>
+                <div class="text-center my-auto">
+                  <h2 class="font-display font-extrabold text-3xl sm:text-4xl mb-3">${escapeHtml(qa.answer)}</h2>
+                  ${card.example ? `<p class="text-sm text-indigo-100 italic">„${escapeHtml(card.example)}“</p>` : ''}
+                </div>
+                <div class="text-center text-[11px] text-indigo-200">← Nochmal • Gewusst →</div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <button id="fc-prev" class="py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold">← Zurück</button>
+            <button id="fc-no" class="py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 text-xs font-bold">Nochmal</button>
+            <button id="fc-yes" class="py-3 rounded-2xl bg-emerald-600 text-white text-xs font-bold">Gewusst →</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('fc-hard').onchange = (e) => { state.learnSettings.fcHardOnly = e.target.checked; state.session = null; renderFlashcardsMode(project); lucide.createIcons(); };
+      document.getElementById('fc-wrap').onclick = (e) => { if (e.target.closest('button')) return; Sound.play('flip'); sess.flipped = !sess.flipped; document.getElementById('fc-inner').classList.toggle('rotate-y-180', sess.flipped); };
+      document.getElementById('fc-fav').onclick = () => { card.fav = !card.fav; saveData(); renderFlashcardsMode(project); lucide.createIcons(); };
+      document.getElementById('fc-spkf').onclick = () => speakText(qa.prompt, qa.promptLang);
+      document.getElementById('fc-spkb').onclick = () => speakText(qa.answer, qa.answerLang);
+      document.getElementById('fc-hint')?.addEventListener('click', () => { sess.showHint = !sess.showHint; renderFlashcardsMode(project); lucide.createIcons(); });
+      document.getElementById('fc-shuf').onclick = () => { sess.cards = shuffle(sess.cards); sess.index = 0; sess.flipped = false; renderFlashcardsMode(project); lucide.createIcons(); };
+      document.getElementById('fc-prev').onclick = () => { sess.index = (sess.index - 1 + sess.cards.length) % sess.cards.length; sess.flipped = false; sess.showHint = false; renderFlashcardsMode(project); lucide.createIcons(); };
+      document.getElementById('fc-no').onclick = () => { Sound.play('wrong'); updateCardSRS(project, card, 'again'); sess.index = (sess.index + 1) % sess.cards.length; sess.flipped = false; sess.showHint = false; renderFlashcardsMode(project); lucide.createIcons(); };
+      document.getElementById('fc-yes').onclick = () => { Sound.play('correct'); updateCardSRS(project, card, 'good'); sess.index = (sess.index + 1) % sess.cards.length; sess.flipped = false; sess.showHint = false; renderFlashcardsMode(project); lucide.createIcons(); };
+    }
+
+    // 4) TIPPEN-MODUS
+    function renderTypingMode(project) {
+      const stage = document.getElementById('learn-stage');
+      const cards = getFilteredCards(project);
+      if (!cards.length) { stage.innerHTML = `<div class="p-8 text-center text-slate-500">Keine Karten im Filter.</div>`; return; }
+
+      if (!state.session || state.session.type !== 'typing') {
+        state.session = { type: 'typing', queue: shuffle(cards), index: 0, feedback: null, hintLen: 0, score: 0 };
+      }
+      const sess = state.session;
+      if (sess.index >= sess.queue.length) {
+        Sound.play('levelup'); fireConfetti();
+        stage.innerHTML = `<div class="max-w-lg mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center shadow-soft"><h3 class="font-display font-extrabold text-2xl mb-2">Tippen-Runde fertig!</h3><p class="text-sm text-slate-500 mb-6">${sess.score} von ${sess.queue.length} richtig.</p><button id="tp-re" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">Neue Runde</button></div>`;
+        document.getElementById('tp-re').onclick = () => { state.session = null; renderTypingMode(project); lucide.createIcons(); };
+        return;
+      }
+
+      const card = sess.queue[sess.index], qa = getCardPromptAnswer(card, project);
+      stage.innerHTML = `
+        <div class="max-w-xl mx-auto space-y-4">
+          <div class="flex justify-between text-xs font-semibold text-slate-500"><span>Wort ${sess.index + 1} / ${sess.queue.length}</span><label class="flex items-center gap-1.5 cursor-pointer"><input id="tp-str" type="checkbox" ${state.learnSettings.strictTyping ? 'checked' : ''} class="accent-indigo-600" /> Strenger Modus</label></div>
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 shadow-soft space-y-5">
+            <div class="flex justify-between"><span class="text-[11px] font-bold uppercase text-slate-400">${qa.dirLabel}</span><button id="tp-spk" class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600"><i data-lucide="volume-2" class="w-4 h-4"></i></button></div>
+            <h2 class="font-display font-extrabold text-3xl text-center">${escapeHtml(qa.prompt)}</h2>
+            ${!sess.feedback ? `
+              <form id="tp-f" class="space-y-3">
+                <input id="tp-in" type="text" autocomplete="off" value="${sess.hintLen > 0 ? escapeHtml(qa.answer.slice(0, sess.hintLen)) : ''}" placeholder="Übersetzung eintippen…" class="w-full px-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div class="flex gap-2">
+                  <button type="button" id="tp-h" class="px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 text-xs font-bold">Hinweis</button>
+                  <button type="submit" class="flex-1 py-3 rounded-2xl bg-indigo-600 text-white text-sm font-bold shadow-glow">Prüfen</button>
+                </div>
+              </form>
+            ` : `
+              <div class="rounded-2xl p-4 animate-pop ${sess.feedback.status === 'exact' ? 'bg-emerald-50 dark:bg-emerald-950/40' : sess.feedback.status === 'typo' ? 'bg-amber-50 dark:bg-amber-950/40' : 'bg-rose-50 dark:bg-rose-950/40'}">
+                <p class="font-bold text-sm mb-1">${sess.feedback.status === 'exact' ? '✓ Perfekt!' : sess.feedback.status === 'typo' ? '⚠ Fast richtig (Tippfehler)' : '✕ Nicht ganz'}</p>
+                <p class="text-xs">Lösung: <strong class="text-indigo-600 dark:text-indigo-400">${escapeHtml(qa.answer)}</strong></p>
+              </div>
+              <div class="flex gap-2">
+                ${sess.feedback.status === 'wrong' ? `<button id="tp-ov" class="px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Trotzdem richtig</button>` : ''}
+                <button id="tp-nx" class="flex-1 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold">Weiter →</button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+      document.getElementById('tp-str').onchange = (e) => { state.learnSettings.strictTyping = e.target.checked; };
+      document.getElementById('tp-spk').onclick = () => speakText(qa.prompt, qa.promptLang);
+      if (!sess.feedback) {
+        const inp = document.getElementById('tp-in'); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+        document.getElementById('tp-h').onclick = () => { sess.hintLen = Math.min(qa.answer.length, sess.hintLen + 2); renderTypingMode(project); lucide.createIcons(); };
+        document.getElementById('tp-f').onsubmit = (e) => {
+          e.preventDefault();
+          const res = evaluateTyping(inp.value, qa.answer, state.learnSettings.strictTyping);
+          sess.feedback = res;
+          if (res.status !== 'wrong') { Sound.play('correct'); sess.score++; updateCardSRS(project, card, res.status === 'exact' ? 'good' : 'hard'); }
+          else { Sound.play('wrong'); updateCardSRS(project, card, 'again'); }
+          renderTypingMode(project); lucide.createIcons();
+        };
+      } else {
+        document.getElementById('tp-ov')?.addEventListener('click', () => { sess.score++; updateCardSRS(project, card, 'good'); sess.index++; sess.feedback = null; sess.hintLen = 0; renderTypingMode(project); lucide.createIcons(); });
+        document.getElementById('tp-nx').onclick = () => { sess.index++; sess.feedback = null; sess.hintLen = 0; renderTypingMode(project); lucide.createIcons(); };
+      }
+    }
+
+    // 5A) PAARE-SPRINT
+    function renderMatchMode(project) {
+      const stage = document.getElementById('learn-stage');
+      const cards = getFilteredCards(project);
+      if (cards.length < 2) { stage.innerHTML = `<div class="p-8 text-center text-slate-500">Mindestens 2 Vokabeln benötigt.</div>`; return; }
+
+      if (!state.session || state.session.type !== 'match') {
+        const picked = shuffle(cards).slice(0, Math.min(6, cards.length));
+        const tiles = shuffle([
+          ...picked.map(c => ({ id: uid('t'), cardId: c.id, text: c.front, side: 'f', matched: false })),
+          ...picked.map(c => ({ id: uid('t'), cardId: c.id, text: c.back, side: 'b', matched: false })),
+        ]);
+        state.session = { type: 'match', tiles, selected: null, startTime: Date.now(), penaltyMs: 0, combo: 0, finishedMs: null };
+      }
+      const sess = state.session;
+      if (sess.tiles.every(t => t.matched)) {
+        clearTimers();
+        if (!sess.finishedMs) {
+          sess.finishedMs = Date.now() - sess.startTime + sess.penaltyMs;
+          Sound.play('levelup'); fireConfetti();
+          if (!project.highscores) project.highscores = { matchBestMs: null, blitzBest: 0 };
+          if (!project.highscores.matchBestMs || sess.finishedMs < project.highscores.matchBestMs) project.highscores.matchBestMs = sess.finishedMs;
+          recordStudyActivity(25);
+        }
+        stage.innerHTML = `<div class="max-w-lg mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center shadow-soft animate-pop"><div class="text-4xl mb-2">⚡</div><h3 class="font-display font-extrabold text-2xl mb-1">${(sess.finishedMs/1000).toFixed(2)}s!</h3><p class="text-xs text-slate-500 mb-6">Cloud-Bestzeit: ${(project.highscores.matchBestMs/1000).toFixed(2)}s</p><button id="m-ag" class="px-6 py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm shadow-glow">Nochmal spielen</button></div>`;
+        document.getElementById('m-ag').onclick = () => { state.session = null; renderMatchMode(project); lucide.createIcons(); };
+        return;
+      }
+
+      stage.innerHTML = `
+        <div class="max-w-3xl mx-auto space-y-4">
+          <div class="flex justify-between items-center px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <span class="font-mono font-bold text-lg text-indigo-600" id="m-clk">0.00s</span>
+            <span class="text-xs font-bold text-amber-500">🔥 Combo x${sess.combo}</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            ${sess.tiles.map(t => `<button data-tl="${t.id}" ${t.matched ? 'disabled' : ''} class="p-4 min-h-[86px] rounded-2xl border-2 text-sm font-bold transition-all ${t.matched ? 'opacity-0 pointer-events-none' : sess.selected?.id === t.id ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 scale-[1.03]' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'}">${escapeHtml(t.text)}</button>`).join('')}
+          </div>
+        </div>
+      `;
+      clearTimers();
+      activeInterval = setInterval(() => { const el = document.getElementById('m-clk'); if (el) el.textContent = `${((Date.now() - sess.startTime + sess.penaltyMs)/1000).toFixed(2)}s`; }, 50);
+      document.querySelectorAll('[data-tl]').forEach(b => b.onclick = () => {
+        const tile = sess.tiles.find(t => t.id === b.dataset.tl);
+        if (!tile || tile.matched) return;
+        if (!sess.selected) sess.selected = tile;
+        else if (sess.selected.id === tile.id) sess.selected = null;
+        else if (sess.selected.cardId === tile.cardId && sess.selected.side !== tile.side) { Sound.play('correct'); sess.selected.matched = true; tile.matched = true; sess.combo++; sess.selected = null; }
+        else { Sound.play('wrong'); sess.penaltyMs += 1500; sess.combo = 0; sess.selected = null; showToast('+1,5s Strafe!', 'error'); }
+        renderMatchMode(project); lucide.createIcons();
+      });
+    }
+
+    // 5B) 60s BLITZ-QUIZ
+    function renderBlitzMode(project) {
+      const stage = document.getElementById('learn-stage');
+      const cards = getFilteredCards(project);
+      if (cards.length < 2) { stage.innerHTML = `<div class="p-8 text-center text-slate-500">Mindestens 2 Vokabeln benötigt.</div>`; return; }
+
+      if (!state.session || state.session.type !== 'blitz') {
+        stage.innerHTML = `<div class="max-w-lg mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center shadow-soft"><h3 class="font-display font-extrabold text-2xl mb-2">60s Blitz-Quiz 🔥</h3><p class="text-xs text-slate-500 mb-2">Streaks geben Multiplikator + Zeitbonus!</p><p class="text-xs font-bold text-indigo-600 mb-6">Cloud-Highscore: ${project.highscores?.blitzBest || 0} Punkte</p><button id="bz-st" class="px-7 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 text-white font-bold text-sm">Starten!</button></div>`;
+        document.getElementById('bz-st').onclick = () => {
+          state.session = { type: 'blitz', timeLeft: 60, score: 0, combo: 0, current: null };
+          nextBlitzQ(project);
+          clearTimers();
+          activeInterval = setInterval(() => {
+            if (!state.session || state.session.type !== 'blitz') return clearTimers();
+            state.session.timeLeft--;
+            const el = document.getElementById('bz-tm'); if (el) el.textContent = `${state.session.timeLeft}s`;
+            if (state.session.timeLeft <= 0) {
+              clearTimers(); Sound.play('levelup'); fireConfetti();
+              if (!project.highscores) project.highscores = { matchBestMs: null, blitzBest: 0 };
+              if (state.session.score > (project.highscores.blitzBest || 0)) project.highscores.blitzBest = state.session.score;
+              recordStudyActivity(20);
+              renderBlitzMode(project); lucide.createIcons();
+            }
+          }, 1000);
+          renderBlitzMode(project); lucide.createIcons();
+        };
+        return;
+      }
+
+      const sess = state.session;
+      if (sess.timeLeft <= 0) {
+        stage.innerHTML = `<div class="max-w-lg mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center shadow-soft animate-pop"><h3 class="font-display font-extrabold text-3xl text-indigo-600 mb-1">${sess.score} Punkte!</h3><p class="text-xs text-slate-500 mb-6">Highscore: ${project.highscores?.blitzBest || sess.score}</p><button id="bz-ag" class="px-6 py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm">Nochmal</button></div>`;
+        document.getElementById('bz-ag').onclick = () => { state.session = null; renderBlitzMode(project); lucide.createIcons(); };
+        return;
+      }
+
+      const q = sess.current;
+      stage.innerHTML = `
+        <div class="max-w-xl mx-auto space-y-4">
+          <div class="flex justify-between px-5 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold">
+            <span class="text-rose-500" id="bz-tm">${sess.timeLeft}s</span>
+            <span class="text-amber-500">🔥 x${sess.combo}</span>
+            <span class="text-indigo-600">${sess.score} Pkt</span>
+          </div>
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 shadow-soft text-center">
+            <h2 class="font-display font-extrabold text-3xl mb-6">${escapeHtml(q.prompt)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${q.options.map(o => `<button data-bzo="${escapeHtml(o)}" class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-indigo-500 font-semibold text-sm">${escapeHtml(o)}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      document.querySelectorAll('[data-bzo]').forEach(b => b.onclick = () => {
+        if (b.dataset.bzo === q.answer) {
+          Sound.play('correct'); sess.combo++;
+          sess.score += 10 + Math.min(sess.combo * 3, 30);
+          if (sess.combo % 5 === 0) { sess.timeLeft += 3; showToast('+3s Zeitbonus!', 'success'); }
+        } else { Sound.play('wrong'); sess.combo = 0; }
+        nextBlitzQ(project); renderBlitzMode(project); lucide.createIcons();
+      });
+    }
+
+    function nextBlitzQ(project) {
+      const cards = getFilteredCards(project);
+      const c = cards[Math.floor(Math.random() * cards.length)], qa = getCardPromptAnswer(c, project);
+      const dist = shuffle(project.cards.filter(x => x.id !== c.id)).slice(0, 3).map(x => getCardPromptAnswer(x, project, 'front-to-back').answer);
+      state.session.current = { prompt: qa.prompt, answer: qa.answer, options: shuffle([qa.answer, ...dist]) };
+    }
+
+    // 6) PRÜFUNGS-MODUS
+    function renderExamMode(project) {
+      const stage = document.getElementById('learn-stage');
+      const cards = getFilteredCards(project);
+
+      if (!state.session || state.session.type !== 'exam') {
+        stage.innerHTML = `
+          <div class="max-w-lg mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 shadow-soft space-y-4">
+            <h3 class="font-display font-bold text-xl">Prüfungs-Modus</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-semibold text-slate-500">Fragenanzahl</label>
+                <select id="ex-cnt" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                  <option value="10">10 Fragen</option>
+                  <option value="20">20 Fragen</option>
+                  <option value="${cards.length}">Alle (${cards.length})</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-500">Fragetyp</label>
+                <select id="ex-typ" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                  <option value="mixed">Gemischt</option>
+                  <option value="typing">Nur Tippen</option>
+                  <option value="mc">Nur Multiple Choice</option>
+                </select>
+              </div>
+            </div>
+            <button id="ex-go" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm shadow-glow">Prüfung starten</button>
+          </div>
+        `;
+        document.getElementById('ex-go').onclick = () => {
+          const cnt = Math.min(cards.length, parseInt(document.getElementById('ex-cnt').value) || 10);
+          const typ = document.getElementById('ex-typ').value;
+          const questions = shuffle(cards).slice(0, cnt).map((c, idx) => {
+            const qa = getCardPromptAnswer(c, project);
+            const qType = typ === 'mixed' ? (idx % 2 === 0 ? 'typing' : 'mc') : typ;
+            const dist = shuffle(project.cards.filter(x => x.id !== c.id)).slice(0, 3).map(x => getCardPromptAnswer(x, project, 'front-to-back').answer);
+            return { card: c, qa, qType, options: shuffle([qa.answer, ...dist]), userAnswer: '', correct: false };
+          });
+          state.session = { type: 'exam', questions, index: 0, finished: false };
+          renderExamMode(project); lucide.createIcons();
+        };
+        return;
+      }
+
+      const sess = state.session;
+      if (sess.finished) {
+        const right = sess.questions.filter(q => q.correct).length;
+        const pct = Math.round((right / sess.questions.length) * 100);
+        const wrongCards = sess.questions.filter(q => !q.correct).map(q => q.card);
+        stage.innerHTML = `
+          <div class="max-w-2xl mx-auto space-y-5 animate-pop">
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center shadow-soft">
+              <div class="font-display font-extrabold text-5xl text-indigo-600 mb-2">Note ${calcGermanGrade(pct)}</div>
+              <p class="text-sm font-semibold text-slate-500 mb-6">${right} von ${sess.questions.length} richtig (${pct}%)</p>
+              <div class="flex flex-wrap justify-center gap-3">
+                ${wrongCards.length > 0 ? `<button id="ex-tr" class="px-5 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold">Nur Fehler trainieren (${wrongCards.length})</button>` : ''}
+                <button id="ex-nw" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">Neuer Test</button>
+              </div>
+            </div>
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              ${sess.questions.map(q => `<div class="p-4 flex justify-between"><div><p class="font-bold text-sm">${escapeHtml(q.qa.prompt)}</p><p class="text-slate-500">Antwort: <span class="${q.correct ? 'text-emerald-600' : 'text-rose-600'} font-semibold">${escapeHtml(q.userAnswer || '—')}</span> ${!q.correct ? `| Richtig: <b>${escapeHtml(q.qa.answer)}</b>` : ''}</p></div><span>${q.correct ? '✅' : '❌'}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
+        document.getElementById('ex-nw').onclick = () => { state.session = null; renderExamMode(project); lucide.createIcons(); };
+        document.getElementById('ex-tr')?.addEventListener('click', () => { state.learnMode = 'typing'; state.session = { type: 'typing', queue: wrongCards, index: 0, feedback: null, hintLen: 0, score: 0 }; renderLearnView(); lucide.createIcons(); });
+        return;
+      }
+
+      const q = sess.questions[sess.index];
+      stage.innerHTML = `
+        <div class="max-w-xl mx-auto space-y-4">
+          <div class="flex justify-between text-xs font-semibold text-slate-500"><span>Frage ${sess.index + 1} / ${sess.questions.length}</span><span>${q.qType === 'typing' ? 'Tippen' : 'Multiple Choice'}</span></div>
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 shadow-soft">
+            <h2 class="font-display font-extrabold text-3xl text-center mb-7">${escapeHtml(q.qa.prompt)}</h2>
+            ${q.qType === 'typing' ? `<form id="ex-tf" class="space-y-3"><input id="ex-ti" type="text" autocomplete="off" autofocus placeholder="Antwort…" class="w-full px-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /><button type="submit" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-bold text-sm">Weiter</button></form>` : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.options.map(o => `<button data-exo="${escapeHtml(o)}" class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-indigo-500 font-semibold text-sm">${escapeHtml(o)}</button>`).join('')}</div>`}
+          </div>
+        </div>
+      `;
+      const submit = (ans) => {
+        q.userAnswer = ans;
+        const ev = evaluateTyping(ans, q.qa.answer, false);
+        q.correct = ev.status !== 'wrong';
+        updateCardSRS(project, q.card, q.correct ? 'good' : 'again');
+        sess.index++;
+        if (sess.index >= sess.questions.length) { sess.finished = true; Sound.play('levelup'); fireConfetti(); }
+        renderExamMode(project); lucide.createIcons();
+      };
+      if (q.qType === 'typing') { document.getElementById('ex-ti')?.focus(); document.getElementById('ex-tf').onsubmit = (e) => { e.preventDefault(); submit(document.getElementById('ex-ti').value); }; }
+      else document.querySelectorAll('[data-exo]').forEach(b => b.onclick = () => submit(b.dataset.exo));
+    }
+
+    // Keyboard shortcuts (Leitner & Flashcards)
+    window.addEventListener('keydown', (e) => {
+      if (state.view !== 'learn' || !state.session) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (state.learnMode === 'flashcards') {
+        if (e.code === 'Space') { e.preventDefault(); document.getElementById('fc-wrap')?.click(); }
+        else if (e.code === 'ArrowRight') document.getElementById('fc-yes')?.click();
+        else if (e.code === 'ArrowLeft') document.getElementById('fc-no')?.click();
+        else if (e.key.toLowerCase() === 's') document.getElementById('fc-spkf')?.click();
+      } else if (state.learnMode === 'leitner') {
+        if (e.code === 'Space') { e.preventDefault(); document.getElementById('lt-rev')?.click(); }
+        else if (['1','2','3','4'].includes(e.key)) {
+          const map = { '1': 'again', '2': 'hard', '3': 'good', '4': 'easy' };
+          document.querySelector(`[data-rate="${map[e.key]}"]`)?.click();
+        }
+      }
+    });
+
+    // =========================================================================
+    // 15. VIEW: STATISTICS
+    // =========================================================================
+    function renderStatsView() {
+      const stats = state.data.stats;
+      const allCards = state.data.projects.flatMap(p => p.cards);
+      document.getElementById('main-view').innerHTML = `
+        <div class="space-y-6 animate-pop">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft"><span class="text-xs font-semibold text-slate-500">Gesammelte XP</span><div class="font-display font-extrabold text-3xl text-indigo-600 mt-1">${stats.xp || 0}</div></div>
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft"><span class="text-xs font-semibold text-slate-500">Tages-Streak</span><div class="font-display font-extrabold text-3xl text-amber-500 mt-1">${stats.streak || 0} Tage</div></div>
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft"><span class="text-xs font-semibold text-slate-500">Vokabeln gesamt</span><div class="font-display font-extrabold text-3xl mt-1">${allCards.length}</div></div>
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-soft"><span class="text-xs font-semibold text-slate-500">Gemeistert (Box 4–5)</span><div class="font-display font-extrabold text-3xl text-emerald-500 mt-1">${allCards.filter(c => c.box >= 4).length}</div></div>
+          </div>
+          <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-soft space-y-5">
+            <h3 class="font-display font-bold text-lg">Fortschritt & Cloud-Highscores pro Projekt</h3>
+            ${state.data.projects.map(p => {
+              const total = p.cards.length || 1;
+              const counts = [1,2,3,4,5].map(b => p.cards.filter(c => (c.box || 1) === b).length);
+              return `
+                <div class="space-y-2 pb-4 border-b border-slate-100 dark:border-slate-800 last:border-0 last:pb-0">
+                  <div class="flex flex-wrap justify-between gap-2 text-sm">
+                    <span class="font-bold">${p.emoji} ${escapeHtml(p.title)}</span>
+                    <div class="flex gap-3 text-xs text-slate-500">
+                      ${p.highscores?.matchBestMs ? `<span>⚡ Match: ${(p.highscores.matchBestMs/1000).toFixed(2)}s</span>` : ''}
+                      ${p.highscores?.blitzBest ? `<span>🔥 Blitz: ${p.highscores.blitzBest} Pkt</span>` : ''}
+                      <span class="font-semibold">${p.cards.length} Karten</span>
+                    </div>
+                  </div>
+                  <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+                    ${[1,2,3,4,5].map((b, i) => `<div class="${BOX_CONFIG[b].color} h-full" style="width: ${(counts[i]/total)*100}%"></div>`).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 16. MAIN RENDER & BOOTSTRAP
+    // =========================================================================
+    function renderApp() {
+      const titles = { dashboard: 'Dashboard', project: 'Projekte & Vokabeln', learn: 'Lernen & Modi', stats: 'Statistiken' };
+      document.getElementById('header-title').textContent = titles[state.view] || 'VocaFlow';
+      renderNavigation();
+      updateSidebarStats();
+      updateSoundIcon();
+      if (state.view === 'dashboard') renderDashboard();
+      else if (state.view === 'project') renderProjectView();
+      else if (state.view === 'learn') renderLearnView();
+      else renderStatsView();
+      lucide.createIcons();
+    }
+
+    document.getElementById('btn-cloud-modal').onclick = openCloudModal;
+    document.getElementById('btn-theme-toggle').onclick = () => {
+      state.data.settings.theme = state.data.settings.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(state.data.settings.theme);
+      saveData();
+    };
+    document.getElementById('btn-sound-toggle').onclick = () => {
+      state.data.settings.sound = !state.data.settings.sound;
+      updateSoundIcon();
+      saveData();
+    };
+
+    window.addEventListener('focus', () => pullFromCloud(true));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pullFromCloud(true); });
+
+    async function boot() {
+      const magicOk = await checkMagicLinkAutologin();
+      if (magicOk) return;
+
+      const savedSession = localStorage.getItem(LS_KEYS.SESSION);
+      const savedData = localStorage.getItem(LS_KEYS.DATA);
+      if (savedData) {
+        try { state.data = JSON.parse(savedData); } catch (e) {}
+      }
+      if (savedSession) {
+        try {
+          state.auth = JSON.parse(savedSession);
+          state.activeProjectId = state.data.projects[0]?.id || null;
+          state.syncStatus = state.auth.mode === 'cloud' ? 'cloud' : 'guest';
+          enterApp();
+          if (state.auth.mode === 'cloud') pullFromCloud(true);
+          return;
+        } catch (e) {}
+      }
+      renderAuthScreen('login');
+    }
+
+    boot();
+  </script>
+</body>
+</html>
